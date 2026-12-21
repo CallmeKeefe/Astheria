@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AvatarCanvas } from './components/AvatarCanvas';
 import { UI, type CompanionProfile, type AppScreen, type SessionMode, type ThemeMode } from './components/UI';
 import { PerformanceLabPanel } from './components/PerformanceLabPanel';
+import { aiService } from './services/ai/AIService';
 import './App.css';
 import type { ScenePerformanceSnapshot } from './services/SceneManager';
 import type { PerformanceLab } from './services/performance/PerformanceLab';
@@ -48,13 +49,14 @@ export const companionCatalog: CompanionProfile[] = [
 ];
 
 function App() {
-  const [modelUrl, setModelUrl] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      const params = new URLSearchParams(window.location.search);
-      const m = params.get('model');
-      if (m) return m;
-    }
-    return '/avatar.vrm';
+  // User ID for emotion profile tracking - persists across sessions
+  const [userId, setUserId] = useState<string>(() => {
+    // Try to get from localStorage, generate new if not present
+    const stored = localStorage.getItem('asteria-user-id');
+    if (stored) return stored;
+    const newId = 'user-' + Math.random().toString(36).substr(2, 9);
+    localStorage.setItem('asteria-user-id', newId);
+    return newId;
   });
   const initialScreen = (() => {
     if (typeof window === 'undefined') return 'home';
@@ -156,6 +158,7 @@ function App() {
           sessionSeconds={sessionSeconds}
           theme={theme}
           onThemeChange={setTheme}
+          userId={userId}
         />}
         {import.meta.env.DEV && performanceLab && <PerformanceLabPanel performanceLab={performanceLab} />}
       </div>

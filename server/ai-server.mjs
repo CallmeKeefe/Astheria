@@ -7,6 +7,13 @@ const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openrouter/free';
 const OPENROUTER_SITE_URL = process.env.OPENROUTER_SITE_URL || 'http://localhost:5173';
 const OPENROUTER_APP_NAME = process.env.OPENROUTER_APP_NAME || 'Astheria AI Companion';
 const AI_PROVIDER_API_KEY = process.env.AI_PROVIDER_API_KEY || process.env.OPENROUTER_API_KEY;
+const MAX_SYSTEM_PROMPT_LENGTH = Number(process.env.AI_MAX_SYSTEM_PROMPT_LENGTH || 2000);
+const ALLOWED_MESSAGE_ROLES = ['system', 'user', 'assistant'];
+const MAX_TOTAL_MESSAGE_LENGTH = Number(process.env.AI_MAX_TOTAL_MESSAGE_LENGTH || 6000);
+
+const generateSystemPrompt = (mode) => {
+  return `You are a helpful educational companion. Keep responses concise, friendly, and educational. Mode: ${mode || 'Companion'}.`;
+};
 
 const validateRequest = (payload) => {
   if (!payload || typeof payload !== 'object') {
@@ -131,8 +138,10 @@ const handleOpenAIProvider = async (payload) => {
       messages,
       temperature: 0.7,
     }),
-  // ok oxlint:disable — complex async provider function with multiple nested scopes
-const handleOpenRouterProvider = async (payload, abortController) => {
+  })
+};
+
+const handleOpenRouterProvider = async (payload) => {
   const apiKey = AI_PROVIDER_API_KEY;
   if (!apiKey) {
     throw new Error('OpenRouter API key not configured.');
@@ -226,7 +235,6 @@ const handleOpenRouterProvider = async (payload, abortController) => {
     throw new Error('AI provider request failed.');
   }
 };
-};
 
 const server = http.createServer(async (req, res) => {
   const requestUrl = new URL(req.url, `http://${req.headers.host}`);
@@ -261,7 +269,7 @@ const server = http.createServer(async (req, res) => {
         let response;
         if (AI_PROVIDER_API_KEY) {
           try {
-            response = await handleOpenRouterProvider(payload, abortController);
+            response = await handleOpenRouterProvider(payload);
           } catch (error) {
             console.warn('[ai-server] OpenRouter provider failed, falling back to mock provider:', error instanceof Error ? error.message : error);
             response = buildMockResponse(payload);

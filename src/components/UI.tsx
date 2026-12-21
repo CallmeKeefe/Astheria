@@ -39,6 +39,7 @@ interface UIProps {
   sessionSeconds: number;
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
+  userId?: string;
 }
 
 const companionCatalog: CompanionProfile[] = [
@@ -187,6 +188,40 @@ export const UI: React.FC<UIProps> = ({
     avatarService.avatar?.animationController.setState(state);
   }, []);
 
+  // Handle AI response with emotion-aware tutor engine
+  const handleAIResponse = useCallback(async (userInput: string) => {
+    setLastUserInput(userInput);
+    if (!userId) return;
+
+    try {
+      const response = await aiService.sendMessage({
+        companionId: selectedCompanion.id,
+        companionName: selectedCompanion.name,
+        mode: sessionMode as AICompanionMode,
+        language: language,
+        learningLanguage: selectedCompanion.language,
+        userInput: userInput,
+        interactionType: undefined,
+        currentTopic: undefined,
+        currentGoal: undefined,
+        messages: [],
+      });
+
+      // Update avatar state based on the enhanced response
+      if (response.suggestedAvatarState) {
+        avatarService.avatar?.animationController.setState(
+          response.suggestedAvatarState as AnimationStateName
+        );
+      }
+
+      // Set transcript from the response
+      setTranscript(response.text);
+    } catch (error) {
+      console.error('AI response failed:', error);
+      setLastError('Failed to get AI response');
+    }
+  }, [aiService, selectedCompanion, sessionMode, language, userId, avatarService]);
+
   const handleVoiceChange = useCallback(
     (voiceId: string) => {
       setSelectedVoice(voiceId);
@@ -219,6 +254,9 @@ export const UI: React.FC<UIProps> = ({
       volume,
     });
   }, [voices, selectedVoice, text, rate, pitch, volume, language]);
+
+  // Track user input for AI response with emotion tracking
+  const [lastUserInput, setLastUserInput] = useState<string>('');
 
   const handleStartListening = useCallback(() => {
     setTranscript('');
@@ -449,7 +487,13 @@ export const UI: React.FC<UIProps> = ({
     </div>
   );
 
-  const renderSession = () => (
+  const renderSession = () => {
+    // Derive emotion-informed avatar state display
+    const emotionState = sessionState === 'listening' ? 'listening' :
+                        sessionState === 'speaking' ? 'speaking' :
+                        sessionState === 'thinking' ? 'thinking' : 'idle';
+
+    return (
     <div className="experience-shell active-session-shell">
       <header className="call-header">
         <div className="call-header__info">
@@ -469,6 +513,9 @@ export const UI: React.FC<UIProps> = ({
               {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : 'Thinking…'}
             </span>
             <span className="session-timer">{formatDuration(sessionSeconds)}</span>
+            <span className="session-emotion-badge">
+              {emotionState}
+            </span>
           </div>
           <div className="session-avatar-zone" aria-label="Companion session view" />
         </section>
@@ -513,7 +560,7 @@ export const UI: React.FC<UIProps> = ({
           {sessionState === 'listening' ? 'Stop mic' : 'Mic'}
         </button>
         <button type="button" className="control-button" onClick={handleSpeak}>Talk</button>
-        <button type="button" className="control-button" onClick={() => setTranscript('')}>
+        <button type="button" className="control-button" onClick={() => handleAIResponse(lastUserInput || '')}>
           Chat
         </button>
         <button type="button" className="control-button" onClick={() => voiceSessionManager.pauseSpeech()}>
