@@ -13,7 +13,11 @@ export class AvatarExpressionController {
   // Current interpolated weights for behavioral state
   private currentStateExpressions: Record<string, number> = {};
   
-  // Separate layer for blink, overriding or adding to the state expressions
+  // Mood is a separate layer so emotions survive transient voice-state changes.
+  private targetEmotionExpressions: Record<string, number> = {};
+  private currentEmotionExpressions: Record<string, number> = {};
+
+  // Blink remains independent from behavioral and mood expressions.
   private blinkWeight: number = 0;
 
   // Track all expressions that have been manipulated to efficiently reset or update them
@@ -46,6 +50,26 @@ export class AvatarExpressionController {
   public clearStateExpressions(): void {
     for (const name of Object.keys(this.targetStateExpressions)) {
       this.targetStateExpressions[name] = 0;
+    }
+  }
+
+  /**
+   * Selects the first expression supported by the active VRM and blends it as
+   * a persistent mood layer, independent of speaking/listening transitions.
+   */
+  public setEmotionExpression(names: readonly string[], targetWeight: number): void {
+    this.clearEmotionExpressions();
+    const name = names.find((candidate) => this.hasExpression(candidate));
+    if (!name) return;
+
+    this.targetEmotionExpressions[name] = Math.max(0, Math.min(1, targetWeight));
+    this.currentEmotionExpressions[name] ??= 0;
+    this.activeExpressionNames.add(name);
+  }
+
+  public clearEmotionExpressions(): void {
+    for (const name of Object.keys(this.targetEmotionExpressions)) {
+      this.targetEmotionExpressions[name] = 0;
     }
   }
 
@@ -93,12 +117,18 @@ export class AvatarExpressionController {
         this.currentStateExpressions[name] = current;
       }
 
-      // 2. Combine with blink layer
-      let finalWeight = current;
+      // 2. Blend persistent mood with the transient behavior layer.
+      let emotionCurrent = this.currentEmotionExpressions[name] || 0;
+      const emotionTarget = this.targetEmotionExpressions[name] || 0;
+      if (emotionCurrent !== emotionTarget) {
+        emotionCurrent += (emotionTarget - emotionCurrent) * lerpFactor;
+        if (Math.abs(emotionTarget - emotionCurrent) < 0.001) emotionCurrent = emotionTarget;
+        this.currentEmotionExpressions[name] = emotionCurrent;
+      }
+
+      let finalWeight = Math.max(current, emotionCurrent);
       if (name === 'blink' || name === 'blinkLeft' || name === 'blinkRight') {
-        // Blinking usually overrides the state or adds to it
-        // For simplicity, we'll take the max of blink weight and any state weight
-        finalWeight = Math.max(current, this.blinkWeight);
+        finalWeight = Math.max(finalWeight, this.blinkWeight);
       }
 
       // 3. Apply to VRM safely
@@ -118,6 +148,8 @@ export class AvatarExpressionController {
     this.manager = null;
     this.targetStateExpressions = {};
     this.currentStateExpressions = {};
+    this.targetEmotionExpressions = {};
+    this.currentEmotionExpressions = {};
     this.activeExpressionNames.clear();
   }
 
