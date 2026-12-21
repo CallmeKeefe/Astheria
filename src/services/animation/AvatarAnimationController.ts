@@ -19,6 +19,8 @@ export class AvatarAnimationController {
   private currentIdleIntensity: number = 1.0;
   private currentBlinkEnabled: boolean = true;
   private currentEyeMovementEnabled: boolean = true;
+  private currentHeadTilt = 0;
+  private targetHeadTilt = 0;
 
   private time: number = 0;
   
@@ -92,6 +94,26 @@ export class AvatarAnimationController {
     }
   }
 
+  /**
+   * Applies a tutor mood without replacing transient voice states. Aliases
+   * support standard VRM presets and common custom expression names.
+   */
+  public setEmotion(emotion: string): void {
+    const moods: Record<string, { expressions: string[]; weight: number; tilt: number }> = {
+      happy: { expressions: ['happy', 'joy'], weight: 0.72, tilt: 0 },
+      encouraging: { expressions: ['happy', 'relaxed'], weight: 0.56, tilt: -0.025 },
+      proud: { expressions: ['happy', 'relaxed'], weight: 0.64, tilt: 0 },
+      curious: { expressions: ['surprised', 'relaxed'], weight: 0.38, tilt: 0.035 },
+      confused: { expressions: ['confused', 'surprised', 'sad'], weight: 0.4, tilt: -0.045 },
+      concerned: { expressions: ['sad', 'relaxed'], weight: 0.32, tilt: -0.035 },
+      surprised: { expressions: ['surprised'], weight: 0.76, tilt: 0 },
+    };
+    const mood = moods[emotion] ?? null;
+    this.targetHeadTilt = mood?.tilt ?? 0;
+    if (mood) this.expressionController.setEmotionExpression(mood.expressions, mood.weight);
+    else this.expressionController.clearEmotionExpressions();
+  }
+
   public update(deltaTime: number): void {
     if (!this.enabled) {
       this.lastUpdateTimingMs = 0;
@@ -124,6 +146,7 @@ export class AvatarAnimationController {
     const lerpSpeed = 3.0 * deltaTime;
     
     this.currentIdleIntensity += (targetIntensity - this.currentIdleIntensity) * Math.min(1.0, lerpSpeed);
+    this.currentHeadTilt += (this.targetHeadTilt - this.currentHeadTilt) * Math.min(1.0, deltaTime * 3.5);
     
     // Snap booleans instantly or threshold them
     this.currentBlinkEnabled = this.targetStateConfig.enableBlink;
@@ -153,8 +176,9 @@ export class AvatarAnimationController {
     // Subtle head movement
     const headPitch = Math.sin(this.time * 0.7) * 0.01 * intensity;
     const headYaw = Math.cos(this.time * 0.9) * 0.01 * intensity;
-    this.safelyRotateBone('head', headPitch, headYaw, 0);
-    this.safelyRotateBone('neck', headPitch * 0.5, headYaw * 0.5, 0);
+    const idleHeadTilt = Math.sin(this.time * 0.45) * 0.004 * intensity;
+    this.safelyRotateBone('head', headPitch, headYaw, this.currentHeadTilt + idleHeadTilt);
+    this.safelyRotateBone('neck', headPitch * 0.5, headYaw * 0.5, this.currentHeadTilt * 0.45);
   }
 
   private updateBlink(deltaTime: number): void {
