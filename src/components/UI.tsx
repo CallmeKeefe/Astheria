@@ -771,4 +771,3 @@ export const UI: React.FC<UIProps> = ({
   );
 };
 
-export default UI;
