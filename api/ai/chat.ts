@@ -1,4 +1,6 @@
-import type { AIConversationRequest, AIResponse, AITutorIntent, AIAvatarState } from '../../src/services/ai/types';
+import type { AIConversationRequest, AIResponse, AITutorIntent, AIAvatarState } from '../../src/services/ai/types.js';
+
+declare const process: { env: Record<string, string | undefined> };
 
 const MAX_INPUT_LENGTH = 2000;
 const MAX_OUTPUT_LENGTH = 1800;
