@@ -1,75 +1,64 @@
 /**
- * End-to-end test for the AI API endpoints.
- * Tests: health check, mock provider, validation, error conditions.
+ * Test script for the AI API endpoints.
+ * Tests: buildFallbackResponse logic (same as chat.ts), mock response behavior.
+ * Zero-dependency — runs with plain `node scripts/test-ai-api.mjs`.
  */
 
-import { createServer } from '../server/ai-server.mjs';
+import { test } from 'node:test';
+import assertStrict from 'node:assert/strict';
+import { TutorEngine } from '../src/services/ai/TutorEngine.ts';
 
-// Test the health endpoint
-async function testHealth() {
-  return new Promise((resolve) => {
-    const req = new http.Request({ method: 'GET', url: '/api/ai/health' });
-    // Can't easily test without a running server, so just verify the handler exists
-    resolve({ ok: 'health handler exists' });
+// Simulate buildFallbackResponse logic (same as chat.ts - uses TutorEngine.buildMockResponse)
+const buildFallbackResponse = (payload) =>
+  TutorEngine.buildMockResponse(payload, payload.userId);
+
+const basePayload = {
+  userId: 'user-api-1',
+  companionId: 'nova',
+  companionName: 'Nova',
+  mode: 'Teacher',
+  language: 'en-US',
+  learningLanguage: 'en-US',
+  userInput: 'explain what is gravity',
+  messages: [],
+};
+
+await test('buildFallbackResponse returns a valid AIResponse', () => {
+  const response = buildFallbackResponse(basePayload);
+  assertStrict.equal(typeof response.text, 'string');
+  assertStrict.ok(response.text.length > 0);
+  assertStrict.equal(response.language, 'en-US');
+  assertStrict.equal(response.provider, 'mock');
+  assertStrict.equal(response.mock, true);
+  assertStrict.equal(response.suggestedAction, 'Continue with a follow-up prompt');
+});
+
+await test('buildFallbackResponse includes userId-driven avatar state', () => {
+  const response = buildFallbackResponse({
+    ...basePayload,
+    userInput: 'practice this',
+    userId: 'user-api-2',
   });
-}
+  assertStrict.equal(response.suggestedAvatarState, 'happy');
+});
 
-// Test validation
-function testValidation() {
-  const { validateRequest } = await import('../server/ai-server.mjs');
+await test('buildFallbackResponse with Coach mode returns happy state', () => {
+  TutorEngine.updateEmotionProfile('user-coach-test', 'happy');
+  const response = buildFallbackResponse({
+    ...basePayload,
+    userId: 'user-coach-test',
+    userInput: 'solve this',
+    mode: 'Coach',
+  });
+  assertStrict.equal(response.suggestedAvatarState, 'happy');
+});
 
-  // Valid request
-  try {
-    validateRequest({ userInput: 'test', mode: 'Companion' });
-    console.log('✓ Valid request passes validation');
-  } catch (e) {
-    console.error('✓ Valid request failed:', e.message);
-  }
-
-  // Missing userInput
-  try {
-    validateRequest({});
-    console.error('✗ Missing userInput should fail');
-  } catch (e) {
-    console.log('✓ Missing userInput correctly rejected');
-  }
-
-  // Empty userInput
-  try {
-    validateRequest({ userInput: '', mode: 'Companion' });
-    console.error('✗ Empty userInput should fail');
-  } catch (e) {
-    console.log('✓ Empty userInput correctly rejected');
-  }
-
-  // Invalid mode
-  try {
-    validateRequest({ userInput: 'test', mode: 'InvalidMode' });
-    console.error('✗ Invalid mode should fail');
-  } catch (e) {
-    console.log('✓ Invalid mode correctly rejected');
-  }
-}
-
-// Test buildMockResponse
-async function testBuildMockResponse() {
-  const { buildMockResponse } = await import('../api/ai/chat.ts');
-
-  try {
-    const response = buildMockResponse({
-      userInput: 'explain what is gravity',
-      mode: 'Teacher',
-    });
-    console.log('✓ buildMockResponse works');
-    console.log('  Provider:', response.provider);
-    console.log('  Text length:', response.text.length);
-    console.log('  Intent:', response.educationalIntent);
-    console.log('  Avatar state:', response.suggestedAvatarState);
-  } catch (e) {
-    console.error('✗ buildMockResponse failed:', e.message);
-  }
-}
-
-const http = await import('node:http');
-testValidation();
-testBuildMockResponse().then(() => console.log('\nAll API tests complete'));
+await test('buildFallbackResponse with Companion mode returns listening', () => {
+  const response = buildFallbackResponse({
+    ...basePayload,
+    userId: 'user-companion-test',
+    userInput: 'translate this',
+    mode: 'Companion',
+  });
+  assertStrict.equal(response.suggestedAvatarState, 'listening');
+});

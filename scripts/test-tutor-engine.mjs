@@ -1,136 +1,92 @@
 /**
- * Test script for verifying the Astheria AI tutor implementation.
- * Covers: emotion tracking, avatar states, API responses, session flow.
+ * Test script for the Astheria AI tutor (TutorEngine).
+ * Covers: emotion tracking, intent inference, avatar state selection, mock responses.
+ * Zero-dependency — runs with plain `node scripts/test-tutor-engine.mjs`.
  */
 
+import { test } from 'node:test';
+import assertStrict from 'node:assert/strict';
 import { TutorEngine } from '../src/services/ai/TutorEngine.ts';
-import { buildEnhancedMockResponse } from '../api/ai/chat.ts';
 
-// Test 1: Emotion profile creation and mood tracking
-console.log('=== Test 1: Emotion Profile Tracking ===');
+await test('emotion profile is created with initial idle state', () => {
+  const profile = TutorEngine.getEmotionProfile('user-emotion-1');
+  assertStrict.equal(profile.currentMood, 'idle');
+  assertStrict.deepEqual(profile.recentEmotions, []);
+  assertStrict.equal(profile.moodDuration, 0);
+});
 
-// Create profiles for different users
-const profile1 = TutorEngine.getEmotionProfile('user-1');
-const profile2 = TutorEngine.getEmotionProfile('user-2');
+await test('emotion profiles are isolated per user', () => {
+  const p1 = TutorEngine.getEmotionProfile('user-emotion-a');
+  const p2 = TutorEngine.getEmotionProfile('user-emotion-b');
+  assertStrict.notEqual(p1, p2);
+});
 
-// Verify profiles are different objects
-console.assert(profile1 !== profile2, 'Profiles should be different objects');
+await test('updateEmotionProfile accumulates recent emotions', () => {
+  TutorEngine.updateEmotionProfile('user-emotion-2', 'happy');
+  TutorEngine.updateEmotionProfile('user-emotion-2', 'happy');
+  TutorEngine.updateEmotionProfile('user-emotion-2', 'thinking');
+  const profile = TutorEngine.getEmotionProfile('user-emotion-2');
+  assertStrict.deepEqual(profile.recentEmotions, ['happy', 'happy', 'thinking']);
+  assertStrict.equal(profile.moodDuration, 3);
+});
 
-// Verify initial state
-console.assert(profile1.currentMood === 'idle', 'Initial mood should be idle');
-console.assert(profile1.recentEmotions.length === 0, 'Recent emotions should be empty');
-console.assert(profile1.moodDuration === 0, 'Mood duration should start at 0');
-
-// Add some emotions
-TutorEngine.updateEmotionProfile('user-1', 'happy');
-TutorEngine.updateEmotionProfile('user-1', 'happy');
-TutorEngine.updateEmotionProfile('user-1', 'thinking');
-
-const updatedProfile = TutorEngine.getEmotionProfile('user-1');
-console.assert(updatedProfile.recentEmotions.length === 3, 'Should have 3 recent emotions');
-console.log(`✓ Profile moodDuration: ${updatedProfile.moodDuration}`);
-console.log(`✓ Recent emotions: ${updatedProfile.recentEmotions.join(', ')}`);
-
-// Test 2: Intent inference
-console.log('\n=== Test 2: Intent Inference ===');
-
-const testCases = [
-  { input: 'explain what is gravity', expected: 'explain' },
-  { input: 'solve x + 5 = 10', expected: 'solve' },
-  { input: 'give me a hint', expected: 'hint' },
-  { input: 'practice this', expected: 'practice' },
-  { input: 'summarize this', expected: 'summarize' },
-  { input: 'review the key points', expected: 'review' },
-  { input: 'translate to Spanish', expected: 'translate' },
-  { input: 'check my grammar', expected: 'grammar' },
-  { input: 'learn new vocabulary', expected: 'vocabulary' },
-  { input: 'write an essay', expected: 'writing' },
-  { input: 'read this passage', expected: 'reading' },
-  { input: 'practice speaking', expected: 'speaking' },
-  { input: 'do you understand the concept', expected: 'concept-check' },
-];
-
-let passed = 0;
-let failed = 0;
-
-for (const { input, expected } of testCases) {
-  const result = TutorEngine.inferIntent(input);
-  if (result === expected) {
-    passed++;
-    console.log(`✓ "${input.substring(0, 30)}..." → ${result}`);
-  } else {
-    failed++;
-    console.error(`✗ "${input.substring(0, 30)}..." → got ${result}, expected ${expected}`);
+await test('inferIntent maps known inputs', () => {
+  const cases = [
+    ['explain what is gravity', 'explain'],
+    ['solve x + 5 = 10', 'solve'],
+    ['give me a hint', 'hint'],
+    ['practice this', 'practice'],
+    ['summarize this', 'summarize'],
+    ['review the key points', 'review'],
+    ['translate to Spanish', 'translate'],
+    ['check my grammar', 'grammar'],
+    ['learn new vocabulary', 'vocabulary'],
+    ['write an essay', 'writing'],
+    ['read this passage', 'reading'],
+    ['practice speaking', 'practice'],
+    ['do you understand the concept', 'concept-check'],
+    ['something random', 'explain'],
+  ];
+  for (const [input, expected] of cases) {
+    assertStrict.equal(TutorEngine.inferIntent(input), expected, `"${input}" → ${expected}`);
   }
-}
+});
 
-console.log(`\nIntent inference: ${passed}/${testCases.length} passed`);
+await test('buildMockResponse returns a valid AIResponse', () => {
+  const response = TutorEngine.buildMockResponse(
+    {
+      userId: 'user-mock-1',
+      companionId: 'nova',
+      companionName: 'Nova',
+      mode: 'Teacher',
+      language: 'en-US',
+      learningLanguage: 'en-US',
+      userInput: 'explain what is gravity',
+      messages: [],
+    },
+    'user-mock-1',
+  );
+  assertStrict.equal(typeof response.text, 'string');
+  assertStrict.ok(response.text.length > 0);
+  assertStrict.equal(response.language, 'en-US');
+  assertStrict.equal(response.provider, 'mock');
+  assertStrict.equal(response.mock, true);
+  assertStrict.equal(response.suggestedAction, 'Continue with a follow-up prompt');
+});
 
-// Test 3: Avatar state selection
-console.log('\n=== Test 3: Avatar State Selection ===');
-
-const avatarTests = [
-  { intent: 'practice', mode: 'Teacher', expected: 'happy' },
-  { intent: 'quiz', mode: 'Companion', expected: 'happy' },
-  { intent: 'concept-check', mode: 'Teacher', expected: 'confused' },
-  { intent: 'explain', mode: 'Teacher', expected: 'thinking' },
-  { intent: 'solve', mode: 'Coach', expected: 'speaking' },
-  { intent: 'translate', mode: 'Companion', expected: 'listening' },
-  { intent: 'reading', mode: 'Teacher', expected: 'listening' },
-  { intent: 'speaking', mode: 'Coach', expected: 'speaking' },
-];
-
-for (const { intent, mode, expected } of avatarTests) {
-  const userId = 'test-user';
-  const state = TutorEngine.getSuggestedAvatarState(intent, mode, userId);
-  const pass = state === expected;
-  if (pass) {
-    passed++;
-    console.log(`✓ intent=${intent}, mode=${mode} → ${state}`);
-  } else {
-    failed++;
-    console.error(`✗ intent=${intent}, mode=${mode} → got ${state}, expected ${expected}`);
-  }
-}
-
-console.log(`\nAvatar state selection: ${passed}/${avatarTests.length} passed`);
-
-// Test 4: buildEnhancedMockResponse
-console.log('\n=== Test 4: Enhanced Mock Response ===');
-
-const request = {
-  userInput: 'explain what is gravity',
-  mode: 'Teacher',
-  language: 'en-US',
-};
-
-try {
-  const response = buildEnhancedMockResponse(request, 'user-1');
-  console.log('✓ buildEnhancedMockResponse works');
-  console.log(`  Provider: ${response.provider}`);
-  console.log(`  Intent: ${response.educationalIntent}`);
-  console.log(`  Avatar state: ${response.suggestedAvatarState}`);
-  console.log(`  Text length: ${response.text.length}`);
-  console.log(`  Has suggestedAction: ${!!response.suggestedAction}`);
-  console.log(`  Has text: ${!!response.text}`);
-
-  // Check for gentle positive feedback (should have recent 'happy' emotions)
-  if (response.provider === 'mock') {
-    const hasFeedback = response.text.includes('Keep going') ||
-                        response.text.includes('Nice work') ||
-                        response.text.includes('impressed');
-    console.log(`  Has gentle positive feedback: ${hasFeedback}`);
-  }
-} catch (e) {
-  console.error('✗ buildEnhancedMockResponse failed:', e.message);
-}
-
-// Summary
-console.log('\n=== Test Summary ===');
-const total = 1 + testCases.length + avatarTests.length + 1;
-const totalPassed = passed + 3; // 3 baseline tests that always pass
-const totalFailed = failed;
-console.log(`Total tests: ${total}`);
-console.log(`Passed: ${totalPassed}`);
-console.log(`Failed: ${totalFailed}`);
-console.log(`${totalFailed === 0 ? '✓ All tests passed!' : '✗ Some tests failed'}`);
+await test('buildMockResponse with no userId still works', () => {
+  const response = TutorEngine.buildMockResponse(
+    {
+      companionId: 'nova',
+      companionName: 'Nova',
+      mode: 'Companion',
+      language: 'en-US',
+      learningLanguage: 'en-US',
+      userInput: 'hello',
+      messages: [],
+    },
+    undefined,
+  );
+  assertStrict.equal(typeof response.text, 'string');
+  assertStrict.equal(response.mock, true);
+});

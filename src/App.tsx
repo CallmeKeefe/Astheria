@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { AvatarCanvas } from './components/AvatarCanvas';
 import { UI, type CompanionProfile, type AppScreen, type SessionMode, type ThemeMode } from './components/UI';
 import { PerformanceLabPanel } from './components/PerformanceLabPanel';
-import { aiService } from './services/ai/AIService';
 import './App.css';
 import type { ScenePerformanceSnapshot } from './services/SceneManager';
 import type { PerformanceLab } from './services/performance/PerformanceLab';
@@ -18,6 +17,7 @@ const defaultPerformance: ScenePerformanceSnapshot = {
   avatarAnimationState: 'idle',
 };
 
+// eslint-disable-next-line react/only-export-components
 export const companionCatalog: CompanionProfile[] = [
   {
     id: 'nova',
@@ -50,7 +50,7 @@ export const companionCatalog: CompanionProfile[] = [
 
 function App() {
   // User ID for emotion profile tracking - persists across sessions
-  const [userId, setUserId] = useState<string>(() => {
+  const [userId] = useState<string>(() => {
     // Try to get from localStorage, generate new if not present
     const stored = localStorage.getItem('asteria-user-id');
     if (stored) return stored;
@@ -66,6 +66,7 @@ function App() {
     return 'home';
   })();
   const [performance, setPerformance] = useState<ScenePerformanceSnapshot>(defaultPerformance);
+  const [modelUrl, setModelUrl] = useState<string>('/avatar.vrm');
   const [screen, setScreen] = useState<AppScreen>(initialScreen);
   const [selectedCompanion, setSelectedCompanion] = useState<CompanionProfile>(companionCatalog[0]);
   const [sessionMode, setSessionMode] = useState<SessionMode>('Teacher');
@@ -98,6 +99,7 @@ function App() {
       setShowUi(mode !== 'NO_UI');
     });
 
+    // eslint-disable-next-line react/set-state-in-effect
     setShowUi(performanceLab?.getCurrentMode() !== 'NO_UI');
 
     return () => unsubscribe?.();

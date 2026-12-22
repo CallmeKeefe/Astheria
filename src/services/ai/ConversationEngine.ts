@@ -4,6 +4,7 @@ const MAX_MESSAGE_COUNT = 12;
 
 export class ConversationEngine {
   public static buildRequest(payload: {
+    userId?: string;
     companionId: string;
     companionName: string;
     mode: AIConversationRequest['mode'];
@@ -26,6 +27,7 @@ export class ConversationEngine {
       }));
 
     return {
+      userId: payload.userId,
       companionId: this.sanitizeText(payload.companionId, 128),
       companionName: this.sanitizeText(payload.companionName, 128),
       mode: payload.mode,
@@ -41,6 +43,7 @@ export class ConversationEngine {
 
   private static sanitizeText(value: string, maxLength: number): string {
     return String(value ?? '')
+      // eslint-disable-next-line no-control-regex
       .replace(/[\u0000-\u001F\u007F]+/g, ' ')
       .replace(/\s+/g, ' ')
       .trim()

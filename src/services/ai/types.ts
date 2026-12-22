@@ -28,6 +28,7 @@ export interface AIMessage {
 }
 
 export interface AIConversationRequest {
+  userId?: string;
   companionId: string;
   companionName: string;
   mode: AICompanionMode;

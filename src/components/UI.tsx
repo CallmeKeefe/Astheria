@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import './UI.css';
+import { aiService } from '../services/ai/AIService';
 import { avatarService } from '../services/AvatarService';
 import { AnimationStateName } from '../services/animation/AnimationState';
 import { voiceSessionManager } from '../services/audio/VoiceSessionManager';
 import { AvatarVoiceBridge } from '../services/avatar/AvatarVoiceBridge';
 import type { ScenePerformanceSnapshot } from '../services/SceneManager';
+import type { AICompanionMode, AIAvatarState } from '../services/ai/types';
 import type { VoiceInfo } from '../types/audio';
-import type { VoiceCapabilities, VoiceSessionState } from '../types/voice-session';
+import type { VoiceCapabilities } from '../types/voice-session';
 import { PracticeCard, ProgressCard, SkeletonBlock, StudyCard } from './ui/LearningCards';
 import type { PerformanceLab } from '../services/performance/PerformanceLab';
 
@@ -93,6 +95,7 @@ export const UI: React.FC<UIProps> = ({
   sessionSeconds,
   theme,
   onThemeChange,
+  userId,
 }) => {
   void performanceLab;
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
@@ -102,11 +105,12 @@ export const UI: React.FC<UIProps> = ({
   const [pitch, setPitch] = useState<number>(1);
   const [volume, setVolume] = useState<number>(1);
   const [language, setLanguage] = useState<string>('English');
-  const [sessionState, setSessionState] = useState<VoiceSessionState>('idle');
+  const [sessionState, setSessionState] = useState<AIAvatarState>('idle');
   const [transcript, setTranscript] = useState<string>('');
   const [lastError, setLastError] = useState<string>('');
   const [capabilities, setCapabilities] = useState<VoiceCapabilities>(() => voiceSessionManager.getCapabilities());
   const [avatarState, setAvatarState] = useState<string>('idle');
+  const [lastUserInput, setLastUserInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
   const [showDebug, setShowDebug] = useState<boolean>(false);
   const isDev = import.meta.env.DEV;
@@ -125,7 +129,12 @@ export const UI: React.FC<UIProps> = ({
     });
 
     const unsubscribers = [
-      voiceSessionManager.on('state-changed', ({ state }) => setSessionState(state)),
+      voiceSessionManager.on('state-changed', ({ state }) => {
+        // Map voice session state to avatar state
+        if (state === 'listening') setSessionState('listening');
+        else if (state === 'speaking') setSessionState('speaking');
+        else setSessionState('idle');
+      }),
       voiceSessionManager.on('interim-transcript', ({ text }) => setTranscript(`Interim: ${text}`)),
       voiceSessionManager.on('final-transcript', ({ text }) => setTranscript(`Final: ${text}`)),
       voiceSessionManager.on('error', ({ error }) => setLastError(error.message)),
@@ -195,6 +204,7 @@ export const UI: React.FC<UIProps> = ({
 
     try {
       const response = await aiService.sendMessage({
+        userId,
         companionId: selectedCompanion.id,
         companionName: selectedCompanion.name,
         mode: sessionMode as AICompanionMode,
@@ -220,7 +230,8 @@ export const UI: React.FC<UIProps> = ({
       console.error('AI response failed:', error);
       setLastError('Failed to get AI response');
     }
-  }, [aiService, selectedCompanion, sessionMode, language, userId, avatarService]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCompanion, sessionMode, language, userId]);
 
   const handleVoiceChange = useCallback(
     (voiceId: string) => {
@@ -254,9 +265,6 @@ export const UI: React.FC<UIProps> = ({
       volume,
     });
   }, [voices, selectedVoice, text, rate, pitch, volume, language]);
-
-  // Track user input for AI response with emotion tracking
-  const [lastUserInput, setLastUserInput] = useState<string>('');
 
   const handleStartListening = useCallback(() => {
     setTranscript('');
@@ -570,6 +578,7 @@ export const UI: React.FC<UIProps> = ({
       </div>
     </div>
   );
+  };
 
   const renderSummary = () => (
     <div className="experience-shell panel-shell">

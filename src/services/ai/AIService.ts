@@ -8,6 +8,7 @@ export class AIService {
   private activeAbort: AbortController | null = null;
 
   public async sendMessage(request: {
+    userId?: string;
     companionId: string;
     companionName: string;
     mode: AIConversationRequest['mode'];

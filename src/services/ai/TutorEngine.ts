@@ -26,18 +26,7 @@ const GENTLE_POSITIVE_FEEDBACK = [
 export class TutorEngine {
   /** Emotion profile for persistent mood tracking */
   private static emotionProfiles: Map<string, EmotionProfile> = new Map();
-  public static resolveModeTone(mode: AICompanionMode): string {
-    switch (mode) {
-      case 'Teacher':
-        return 'clear and structured';
-      case 'Companion':
-        return 'warm and conversational';
-      case 'Coach':
-        return 'motivating and action-oriented';
-      default:
-        return 'supportive';
-    }
-  }
+  // todo: resolveModeTone - planned for dynamic response tone generation
   /** Get or create an emotion profile for this user/session */
   private static getEmotionProfile(userId: string): EmotionProfile {
     if (!this.emotionProfiles.has(userId)) {
@@ -124,7 +113,6 @@ export class TutorEngine {
     userId: string
   ): AIAvatarState {
     const profile = this.getEmotionProfile(userId);
-    const modeTone = this.resolveModeTone(mode);
     // Base state from intent (primary factor)
     let baseState: AIAvatarState;
     if (intent === 'practice' || intent === 'quiz') baseState = 'happy';
@@ -225,9 +213,8 @@ export class TutorEngine {
       vocabulary: ' I can help you learn new words from this text.',
       writing: ' I can help you outline or draft your response.',
       reading: ' Would you like to read a short passage together?',
-      speaking: ' I can practice conversation with you.',
-      concept-check: ' I can help clarify any points youre unsure about.',
-      summarize: ' Would you like me to wrap up the key ideas?',
+      'speaking': ' I can practice conversation with you.',
+      'concept-check': ' I can help clarify any points you are unsure about.',
     };
     const followUpText = intentFollowUp[intent] || '';
     const responseText = [

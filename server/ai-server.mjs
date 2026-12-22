@@ -43,6 +43,7 @@ const validateRequest = (payload) => {
 
 const sanitizeText = (value, maxLength) => {
   return String(value ?? '')
+    // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001F\u007F]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
@@ -75,7 +76,7 @@ const chooseAvatarState = (intent, mode) => {
   return 'speaking';
 };
 
-const buildMockResponse = (payload) => {
+export const buildMockResponse = (payload) => {
   const intent = payload.interactionType || inferIntent(payload.userInput);
   const mode = payload.mode || 'Companion';
   const prompt = sanitizeText(payload.userInput, 160);
@@ -104,9 +105,10 @@ const buildMockResponse = (payload) => {
   };
 };
 
-const handleOpenAIProvider = async (payload) => {
+const _handleOpenAIProvider = async (payload) => {
   const apiKey = process.env.AI_PROVIDER_API_KEY;
   const baseUrl = process.env.AI_PROVIDER_BASE_URL || 'https://api.openai.com/v1';
+  // eslint-disable-next-line no-unused-vars
   const model = process.env.AI_PROVIDER_MODEL || 'gpt-4o-mini';
 
   if (!apiKey) {
@@ -138,7 +140,8 @@ const handleOpenAIProvider = async (payload) => {
       messages,
       temperature: 0.7,
     }),
-  })
+  });
+  return response;
 };
 
 const handleOpenRouterProvider = async (payload) => {
