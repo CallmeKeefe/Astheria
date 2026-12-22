@@ -4,6 +4,24 @@ declare const process: { env: Record<string, string | undefined> };
 
 const MAX_INPUT_LENGTH = 2000;
 const MAX_OUTPUT_LENGTH = 1800;
+const MAX_REQUEST_BYTES = 64 * 1024;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_MAX = 20;
+// Best-effort per-instance guard only. Configure a shared/edge limiter before enabling a paid provider.
+const rateLimitBuckets = new Map<string, { count: number; resetAt: number }>();
+
+const isRateLimited = (ip: string, now = Date.now()): boolean => {
+  for (const [key, bucket] of rateLimitBuckets) {
+    if (bucket.resetAt <= now) rateLimitBuckets.delete(key);
+  }
+  const current = rateLimitBuckets.get(ip);
+  if (!current || current.resetAt <= now) {
+    rateLimitBuckets.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return false;
+  }
+  current.count += 1;
+  return current.count > RATE_LIMIT_MAX;
+};
 const ALLOWED_MODES = ['Teacher', 'Companion', 'Coach'] as const;
 const ALLOWED_INTENTS: AITutorIntent[] = [
   'explain', 'solve', 'hint', 'practice', 'quiz', 'summarize', 'review',
@@ -14,10 +32,14 @@ const ALLOWED_EMOTIONS = new Set<AIAvatarState>([
   'curious', 'encouraging', 'concerned', 'proud',
 ]);
 
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      ...extraHeaders,
+    },
   });
 
 const clean = (value: unknown, limit: number) =>
@@ -110,9 +132,28 @@ export const POST = async (req: Request) => {
     return json({ ok: false, error: 'JSON content type required.' }, 415);
   }
 
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > MAX_REQUEST_BYTES) {
+    return json({ ok: false, error: 'Request body is too large.' }, 413);
+  }
+
+  const clientIp = req.headers.get('x-real-ip')
+    || req.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+    || req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    || 'unknown';
+  if (isRateLimited(clientIp)) {
+    return json({ ok: false, error: 'Too many requests. Please try again shortly.' }, 429, {
+      'Retry-After': '60',
+    });
+  }
+
   let payload: AIConversationRequest;
   try {
-    payload = await req.json() as AIConversationRequest;
+    const rawBody = await req.text();
+    if (new TextEncoder().encode(rawBody).byteLength > MAX_REQUEST_BYTES) {
+      return json({ ok: false, error: 'Request body is too large.' }, 413);
+    }
+    payload = JSON.parse(rawBody) as AIConversationRequest;
   } catch {
     return json({ ok: false, error: 'Request body must be valid JSON.' }, 400);
   }
