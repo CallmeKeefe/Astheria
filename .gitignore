@@ -34,5 +34,4 @@ probe-*.json
 .env.local
 .env.*.*
 !.env.example
-public/avatar.vrm
 .vercel
