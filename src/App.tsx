@@ -138,9 +138,9 @@ function App() {
   };
 
   return (
-    <main className="app-container">
+    <main className={"app-container" + (screen === "session" ? " is-session" : "")}>
       <div className="app-shell">
-        <AvatarCanvas modelUrl={modelUrl} onPerformanceMetrics={setPerformance} onPerformanceLabReady={setPerformanceLab} />
+        <AvatarCanvas modelUrl={modelUrl} backgroundColor={screen === "session" ? null : 0xf3f4f6} onPerformanceMetrics={setPerformance} onPerformanceLabReady={setPerformanceLab} />
         {showUi && <UI
           performance={performance}
           performanceLab={performanceLab}

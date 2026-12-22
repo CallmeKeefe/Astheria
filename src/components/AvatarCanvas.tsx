@@ -8,6 +8,7 @@ import './AvatarCanvas.css';
 
 export interface AvatarCanvasProps {
   modelUrl: string;
+  backgroundColor?: number | null;
   transform?: AvatarTransform;
   onLoaded?: (avatar: IAvatar) => void;
   onError?: (error: Error) => void;
@@ -17,6 +18,7 @@ export interface AvatarCanvasProps {
 
 export const AvatarCanvas: React.FC<AvatarCanvasProps> = ({
   modelUrl,
+  backgroundColor,
   transform,
   onLoaded,
   onError,
@@ -37,7 +39,7 @@ export const AvatarCanvas: React.FC<AvatarCanvasProps> = ({
 
     const sceneManager = new SceneManager({
       container: containerRef.current,
-      backgroundColor: 0xf3f4f6,
+      backgroundColor: backgroundColor === undefined ? 0xf3f4f6 : backgroundColor,
     });
     const performanceLab = new PerformanceLab(sceneManager);
     performanceLabRef.current = performanceLab;
@@ -54,6 +56,10 @@ export const AvatarCanvas: React.FC<AvatarCanvasProps> = ({
       onPerformanceLabReady?.(null);
     };
   }, [onPerformanceLabReady, onPerformanceMetrics]);
+
+  useEffect(() => {
+    sceneManagerRef.current?.setBackgroundColor(backgroundColor === undefined ? 0xf3f4f6 : backgroundColor);
+  }, [backgroundColor]);
 
   const loadModel = useCallback(() => {
     const sceneManager = sceneManagerRef.current;

@@ -15,7 +15,7 @@ export type AITutorIntent =
   | 'speaking'
   | 'concept-check';
 
-export type AIAvatarState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'confused' | 'surprised';
+export type AIAvatarState = 'idle' | 'listening' | 'thinking' | 'speaking' | 'happy' | 'confused' | 'surprised' | 'curious' | 'encouraging' | 'concerned' | 'proud';
 export type AICompanionMode = 'Teacher' | 'Companion' | 'Coach';
 
 export interface AIMessage {
@@ -58,4 +58,8 @@ export const SAFE_AVATAR_STATES: ReadonlySet<AIAvatarState> = new Set([
   'happy',
   'confused',
   'surprised',
+  'curious',
+  'encouraging',
+  'concerned',
+  'proud',
 ]);
