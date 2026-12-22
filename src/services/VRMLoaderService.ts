@@ -1,7 +1,41 @@
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { Scene, Mesh, MeshBasicMaterial, BoxGeometry, Group } from 'three';
 import { VRMLoaderPlugin, VRM, VRMUtils } from '@pixiv/three-vrm';
 import type { AvatarProgressCallback } from '../types/avatar';
 import { avatarDiagnostics } from './avatar/AvatarDiagnostics';
+
+/**
+ * Creates a minimal fallback VRM with a simple geometry.
+ * Used when a placeholder GLB is loaded but lacks VRM metadata.
+ */
+function createFallbackVrm(): VRM {
+  const scene = new Scene();
+  const group = new Group();
+
+  // Create a simple placeholder mesh (a box representing the avatar)
+  const geometry = new BoxGeometry(0.3, 0.8, 0.2);
+  const material = new MeshBasicMaterial({
+    color: 0x6366f1,
+    transparent: true,
+    opacity: 0.8
+  });
+  const mesh = new Mesh(geometry, material);
+  mesh.position.y = 0.4; // Center the box
+  group.add(mesh);
+  scene.add(group);
+
+  // Create a minimal VRM-like object
+  const vrm = {
+    scene,
+    meta: { metaVersion: '2.0', project: 'Astheria Fallback' },
+    expressions: { getExpressionNames: () => [] },
+    bones: { rotation: new Map() },
+    expressionsController: null,
+    humanoid: null
+  } as unknown as VRM;
+
+  return vrm;
+}
 
 /**
  * Service dedicated to loading VRM files.
@@ -22,6 +56,7 @@ export class VRMLoaderService {
 
   /**
    * Loads a VRM model from a given URL with progress tracking.
+   * Falls back to a simple placeholder mesh if the file lacks VRM metadata.
    */
   public async load(url: string, onProgress?: AvatarProgressCallback): Promise<VRM> {
     avatarDiagnostics.mark('load-start', url);
@@ -34,9 +69,16 @@ export class VRMLoaderService {
           const vrm = gltf.userData.vrm as VRM | undefined;
 
           if (!vrm) {
-            const error = new Error(`No VRM data found in asset: ${url}`);
-            avatarDiagnostics.fail(error);
-            reject(error);
+            // Fallback: create a simple placeholder VRM when no VRM metadata is found
+            console.warn(`[VRMLoaderService] No VRM data in ${url}, using fallback geometry`);
+            const fallbackVrm = createFallbackVrm();
+
+            // Disable frustum culling so mesh parts do not clip unexpectedly
+            fallbackVrm.scene.traverse((obj) => {
+              obj.frustumCulled = false;
+            });
+
+            resolve(fallbackVrm);
             return;
           }
 
