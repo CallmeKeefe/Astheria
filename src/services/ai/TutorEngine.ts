@@ -26,7 +26,7 @@ const GENTLE_POSITIVE_FEEDBACK = [
 export class TutorEngine {
   /** Emotion profile for persistent mood tracking */
   private static emotionProfiles: Map<string, EmotionProfile> = new Map();
-  // todo: resolveModeTone - planned for dynamic response tone generation
+
   /** Get or create an emotion profile for this user/session */
   private static getEmotionProfile(userId: string): EmotionProfile {
     if (!this.emotionProfiles.has(userId)) {
