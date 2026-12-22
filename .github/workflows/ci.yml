@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, astheria-autonomous-reverse-engineering-engineering-and-delivery-mission]
   pull_request:
-    branches: [main]
+    branches: [main, astheria-autonomous-reverse-engineering-engineering-and-delivery-mission]
 
 env:
   NODE_VERSION: '20'
@@ -52,6 +52,8 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: 'npm'
       - run: npm ci
+      - name: Install Playwright browsers
+        run: npx playwright install
       - name: Install Playwright dependencies
         run: npx playwright install-deps
       - name: Run E2E tests
