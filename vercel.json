@@ -1,0 +1,35 @@
+{
+  "version": 2,
+  "builds": [
+    {
+      "src": "api/ai/chat.ts",
+      "use": "@vercel/node",
+      "config": {
+        "includeFiles": ["src/services/ai/**"]
+      }
+    },
+    {
+      "src": "package.json",
+      "use": "@vercel/static-build",
+      "config": {
+        "distDir": "dist",
+        "prepare": "npm run build"
+      }
+    }
+  ],
+  "routes": [
+    {
+      "src": "/api/ai/(.*)",
+      "dest": "/api/ai/$1"
+    },
+    {
+      "src": "/(.*)",
+      "dest": "/index.html"
+    }
+  ],
+  "functions": {
+    "api/ai/chat.ts": {
+      "maxDuration": 30
+    }
+  }
+}
