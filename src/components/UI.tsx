@@ -131,9 +131,17 @@ export const UI: React.FC<UIProps> = ({
     const unsubscribers = [
       voiceSessionManager.on('state-changed', ({ state }) => {
         // Map voice session state to avatar state
-        if (state === 'listening') setSessionState('listening');
-        else if (state === 'speaking') setSessionState('speaking');
-        else setSessionState('idle');
+        // Don't override AI-generated emotional states during chat interactions
+        if (state === 'error' || state === 'unsupported') {
+          setSessionState('confused');
+        } else if (state === 'processing') {
+          setSessionState('thinking');
+        } else if (state === 'listening') {
+          setSessionState('listening');
+        } else if (state === 'speaking' || state === 'paused' || state === 'stopping') {
+          setSessionState('speaking');
+        }
+        // 'idle' leaves current state unchanged
       }),
       voiceSessionManager.on('interim-transcript', ({ text }) => setTranscript(`Interim: ${text}`)),
       voiceSessionManager.on('final-transcript', ({ text }) => setTranscript(`Final: ${text}`)),
@@ -499,7 +507,10 @@ export const UI: React.FC<UIProps> = ({
     // Derive emotion-informed avatar state display
     const emotionState = sessionState === 'listening' ? 'listening' :
                         sessionState === 'speaking' ? 'speaking' :
-                        sessionState === 'thinking' ? 'thinking' : 'idle';
+                        sessionState === 'thinking' ? 'thinking' :
+                        sessionState === 'happy' ? 'happy' :
+                        sessionState === 'confused' ? 'confused' :
+                        sessionState === 'surprised' ? 'surprised' : 'idle';
 
     return (
     <div className="experience-shell active-session-shell">
@@ -518,7 +529,7 @@ export const UI: React.FC<UIProps> = ({
         <section className="session-stage panel">
           <div className="session-status-strip">
             <span className="session-state-label">
-              {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : 'Thinking…'}
+              {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : sessionState === 'thinking' ? 'Thinking…' : sessionState === 'happy' ? 'Happy!' : sessionState === 'confused' ? 'Thinking hard…' : sessionState === 'surprised' ? 'Surprised…' : 'Idle'}
             </span>
             <span className="session-timer">{formatDuration(sessionSeconds)}</span>
             <span className="session-emotion-badge">
