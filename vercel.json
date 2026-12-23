@@ -1,21 +1,5 @@
 {
   "version": 2,
-  "builds": [
-    {
-      "src": "api/ai/chat.ts",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": ["src/services/ai/**"]
-      }
-    },
-    {
-      "src": "src/main.tsx",
-      "use": "@vercel/vite",
-      "config": {
-        "includeFiles": ["src/**/*", "public/**/*"]
-      }
-    }
-  ],
   "functions": {
     "api/ai/chat.ts": {
       "runtime": "nodejs20.x",

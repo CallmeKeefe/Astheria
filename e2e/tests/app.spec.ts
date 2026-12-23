@@ -7,32 +7,34 @@ test.describe('Astheria App E2E Tests', () => {
 
   test('loads homepage successfully', async ({ page }) => {
     await expect(page.locator('.app-container')).toBeVisible();
-    await expect(page.locator('text=home')).toBeVisible();
+    await expect(page.locator('h1')).toContainText('Astheria');
   });
 
-  test(' navigates to companions screen', async ({ page }) => {
-    await page.click('text=Get Started');
-    await expect(page.locator('text=Companions')).toBeVisible();
+  test('navigates to companions screen', async ({ page }) => {
+    await page.click('text=Start a Session');
+    await page.click('text=Companions');
+    await expect(page.locator('text=Nova')).toBeVisible();
   });
 
   test('displays companion profiles', async ({ page }) => {
-    await page.click('text=Get Started');
+    await page.goto('/?screen=companions');
     await expect(page.locator('text=Nova')).toBeVisible();
     await expect(page.locator('text=Luna')).toBeVisible();
     await expect(page.locator('text=Echo')).toBeVisible();
   });
 
-  test('theme toggle works', async ({ page }) => {
-    // Look for theme toggle button
-    const themeToggle = page.locator('[data-testid="theme-toggle"], button[aria-label*="theme"], button[aria-label*="Theme"]');
+  test('theme toggle works via localStorage', async ({ page }) => {
+    // Verify initial theme is set
+    const initialTheme = await page.evaluate(() => localStorage.getItem('asteria-theme'));
+    expect(['light', 'dark', 'system', null]).toContain(initialTheme);
 
-    if (await themeToggle.count() > 0) {
-      await themeToggle.click();
-      // Verify theme change
-      await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    } else {
-      test.skip();
-    }
+    // Test theme can be changed via localStorage
+    await page.evaluate(() => {
+      localStorage.setItem('asteria-theme', 'dark');
+      window.location.reload();
+    });
+    await page.waitForLoadState();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   });
 
   test('PWA manifest is valid', async ({ page }) => {
@@ -42,12 +44,16 @@ test.describe('Astheria App E2E Tests', () => {
     expect(manifestData.name).toContain('Astheria');
   });
 
-  test('service worker is registered', async ({ page }) => {
+  test('service worker registration is available', async ({ page }) => {
     await page.goto('/');
-    const swRegistered = await page.evaluate(() => {
-      return navigator.serviceWorker.controller !== null;
+    const swSupport = await page.evaluate(() => {
+      return 'serviceWorker' in navigator;
     });
-    // In dev mode, SW may not be active, so we just check it's possible
-    expect(typeof swRegistered).toBe('boolean');
+    expect(swSupport).toBe(true);
+  });
+
+  test('favicon exists', async ({ page }) => {
+    const favicon = await page.request.get('/favicon.ico');
+    expect(favicon.ok()).toBe(true);
   });
 });
