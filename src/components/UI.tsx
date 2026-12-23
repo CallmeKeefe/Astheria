@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
 import './UI.css';
 import { aiService } from '../services/ai/AIService';
 import { avatarService } from '../services/AvatarService';
 import { AnimationStateName } from '../services/animation/AnimationState';
 import { voiceSessionManager } from '../services/audio/VoiceSessionManager';
 import { AvatarVoiceBridge } from '../services/avatar/AvatarVoiceBridge';
+import { mapVoiceStateToAvatarState } from '../services/VoiceAvatarMapper';
 import type { ScenePerformanceSnapshot } from '../services/SceneManager';
 import type { AICompanionMode, AIAvatarState } from '../services/ai/types';
 import type { VoiceInfo } from '../types/audio';
@@ -106,6 +107,8 @@ export const UI: React.FC<UIProps> = ({
   const [volume, setVolume] = useState<number>(1);
   const [language, setLanguage] = useState<string>('English');
   const [sessionState, setSessionState] = useState<AIAvatarState>('idle');
+  const sessionStateRef = useRef<AIAvatarState>(sessionState);
+  sessionStateRef.current = sessionState; // Keep ref synced
   const [transcript, setTranscript] = useState<string>('');
   const [lastError, setLastError] = useState<string>('');
   const [capabilities, setCapabilities] = useState<VoiceCapabilities>(() => voiceSessionManager.getCapabilities());
@@ -130,18 +133,11 @@ export const UI: React.FC<UIProps> = ({
 
     const unsubscribers = [
       voiceSessionManager.on('state-changed', ({ state }) => {
-        // Map voice session state to avatar state
-        // Don't override AI-generated emotional states during chat interactions
-        if (state === 'error' || state === 'unsupported') {
-          setSessionState('confused');
-        } else if (state === 'processing') {
-          setSessionState('thinking');
-        } else if (state === 'listening') {
-          setSessionState('listening');
-        } else if (state === 'speaking' || state === 'paused' || state === 'stopping') {
-          setSessionState('speaking');
-        }
-        // 'idle' leaves current state unchanged
+        // Map voice session state to avatar state using centralized mapper
+        // This preserves AI-generated emotional states during idle (when AI responds)
+        // Use ref to get current sessionState without triggering exhaustive-deps warning
+        const mappedState = mapVoiceStateToAvatarState(state, sessionStateRef.current);
+        setSessionState(mappedState);
       }),
       voiceSessionManager.on('interim-transcript', ({ text }) => setTranscript(`Interim: ${text}`)),
       voiceSessionManager.on('final-transcript', ({ text }) => setTranscript(`Final: ${text}`)),
