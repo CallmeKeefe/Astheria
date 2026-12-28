@@ -190,13 +190,13 @@ The direction of the project includes:
 
 Roadmap items are goals, not promises that the functionality already exists.
 
-## License status
+## License
 
-**No project-level license has been published in this repository yet.**
+Astheria's original source code and project documentation are licensed under the **Apache License 2.0**. See [LICENSE](LICENSE) for the full terms.
 
-Until a license is selected and added, the repository should not be treated as an open-source release with permission for general reuse, modification, or redistribution. Public visibility does not replace an explicit license. This also applies to bundled or separately supplied assets, which may have their own terms.
+The license does not grant rights to third-party software, dependencies, trademarks, logos, images, fonts, audio, avatar/VRM models, or other external materials. Those materials remain subject to their own licenses and terms. In particular, the optional `public/avatar.vrm` model is not included; only use a model you are authorized to use, and check its terms before redistributing it.
 
-A license decision and asset-rights audit are required before presenting Astheria as ready for unrestricted community reuse.
+The project name, branding, and third-party trademarks are not granted for unrestricted use by the software license.
 
 ## Acknowledgements
 
