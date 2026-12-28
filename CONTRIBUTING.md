@@ -16,6 +16,7 @@ Astheria is an early-stage project. Its architecture and feature set are still c
 Astheria's original source code and project documentation are licensed under the Apache License 2.0; see [LICENSE](LICENSE). Under Section 5 of that license, contributions intentionally submitted for inclusion are made available under the same terms unless a separate agreement applies.
 
 Only submit code, documentation, or assets that you created or are authorized to contribute under these terms. For third-party material, identify its source and license, preserve required notices, and confirm that its terms permit the intended use. Do not assume that Astheria's license replaces the terms of dependencies, models, fonts, audio, images, or other external materials.
+
 ## Development setup
 
 ### Requirements
