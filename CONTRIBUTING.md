@@ -11,16 +11,11 @@ Astheria is an early-stage project. Its architecture and feature set are still c
 3. Check the current project status and known limitations in the [README](README.md).
 4. Keep proposed changes aligned with the existing React, TypeScript, Three.js, and VRM architecture unless the change has a clear reason to alter it.
 
-### Important licensing note
+### Licensing
 
-There is currently no root-level `LICENSE` file in this repository. Public visibility on GitHub is not a substitute for an explicit license and does not grant general permission to reuse or redistribute the project.
+Astheria's original source code and project documentation are licensed under the Apache License 2.0; see [LICENSE](LICENSE). Under Section 5 of that license, contributions intentionally submitted for inclusion are made available under the same terms unless a separate agreement applies.
 
-Until the project license and asset permissions are clarified, please:
-- Open an issue before proposing substantial code or asset contributions.
-- Do not submit assets, models, fonts, audio, or code copied from projects with incompatible or unclear terms.
-- Do not assume a contribution is automatically approved for unrestricted redistribution.
-
-The maintainer may defer merging substantive contributions until the project licensing terms are published.
+Only submit code, documentation, or assets that you created or are authorized to contribute under these terms. For third-party material, identify its source and license, preserve required notices, and confirm that its terms permit the intended use. Do not assume that Astheria's license replaces the terms of dependencies, models, fonts, audio, images, or other external materials.
 
 ## Development setup
 
