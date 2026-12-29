@@ -1,4 +1,4 @@
-import type { AIAvatarState, AICompanionMode, AIConversationRequest, AIResponse, AITutorIntent } from './types';
+import type { AIAvatarState, AICompanionMode, AIConversationRequest, AIResponse, AITutorIntent } from './types.js';
 /**
  * Emotion profile tracks persistent mood and recent emotional state
  * for smooth transitions between avatar expressions.

@@ -37,6 +37,7 @@ Built with Vite + React 19 + TypeScript + Three.js + @pixiv/three-vrm.
 
 - Node.js 20+
 - npm or pnpm
+- **Optional**: Ollama (for local AI inference)
 
 ### Setup
 
@@ -51,6 +52,7 @@ npm install
 # Configure environment
 cp .env.example .env
 # Edit .env with your OpenRouter API key (optional for demo mode)
+# Users can also use local Ollama without any API key
 
 # Start development server
 npm run dev
@@ -66,10 +68,25 @@ npm run preview
 
 | Variable | Required | Default | Description |
 |----------|----------|---------|-------------|
-| `OPENROUTER_API_KEY` | No | empty | OpenRouter API key for live AI responses |
-| `OPENROUTER_MODEL` | No | `openrouter/free` | OpenRouter model to use |
+| `OPENROUTER_API_KEY` | No | empty | OpenRouter API key for cloud AI responses |
+| `OPENROUTER_MODEL` | No | `openai/gpt-4o-mini` | Model to use (if no user key provided) |
 | `OPENROUTER_SITE_URL` | No | `http://localhost:5173` | Site URL for OpenRouter referer |
 | `OPENROUTER_APP_NAME` | No | `Astheria AI Companion` | App name for OpenRouter header |
+| `OLLAMA_ORIGINS` | No | `http://localhost:5173` | Allowed origins for cross-origin Ollama requests |
+
+### AI Provider Options
+
+Astheria supports two AI inference modes:
+
+1. **Local Ollama** - Run models on your own hardware
+   - Requires [Ollama](https://ollama.ai/) to be installed and running
+   - Select from your locally installed models
+   - No API key needed, all processing stays local
+
+2. **OpenRouter BYOK** - Use your own API key
+   - Enter your personal OpenRouter API key in Settings
+   - Choose from available cloud models
+   - Requires internet connection
 
 ### Demo Mode
 

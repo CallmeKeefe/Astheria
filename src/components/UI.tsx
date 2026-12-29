@@ -6,12 +6,12 @@ import { AnimationStateName } from '../services/animation/AnimationState';
 import { voiceSessionManager } from '../services/audio/VoiceSessionManager';
 import { AvatarVoiceBridge } from '../services/avatar/AvatarVoiceBridge';
 import { mapVoiceStateToAvatarState } from '../services/VoiceAvatarMapper';
-import type { ScenePerformanceSnapshot } from '../services/SceneManager';
 import type { AICompanionMode, AIAvatarState } from '../services/ai/types';
 import type { VoiceInfo } from '../types/audio';
 import type { VoiceCapabilities } from '../types/voice-session';
-import { PracticeCard, ProgressCard, SkeletonBlock, StudyCard } from './ui/LearningCards';
-import type { PerformanceLab } from '../services/performance/PerformanceLab';
+import type { AIServiceOptions } from '../services/ai/AIService';
+import { PracticeCard, SkeletonBlock, StudyCard } from './ui/LearningCards';
+import { CharacterRenderer } from './CharacterRenderer';
 
 export type AppScreen = 'home' | 'companions' | 'precall' | 'session' | 'summary';
 export type SessionMode = 'Teacher' | 'Companion' | 'Coach';
@@ -28,11 +28,10 @@ export interface CompanionProfile {
 }
 
 interface UIProps {
-  performance: ScenePerformanceSnapshot;
-  performanceLab: PerformanceLab | null;
   screen: AppScreen;
   onStartSession: () => void;
   onReturnHome: () => void;
+  onOpenSettings: () => void;
   onSelectCompanion: (companion: CompanionProfile) => void;
   selectedCompanion: CompanionProfile;
   onProceedToSession: () => void;
@@ -43,35 +42,28 @@ interface UIProps {
   theme: ThemeMode;
   onThemeChange: (theme: ThemeMode) => void;
   userId?: string;
+  providerOptions?: AIServiceOptions;
+  currentProvider?: string;
 }
 
 const companionCatalog: CompanionProfile[] = [
   {
-    id: 'nova',
-    name: 'Nova',
-    modelUrl: '/avatar.vrm',
+    id: 'astra',
+    name: 'Astra',
+    modelUrl: '/assets/characters/astra.svg',
     style: 'Teacher',
     personality: 'Clear and calm guidance',
     language: 'English',
     description: 'A focused study partner tuned for structured explanations and confidence-building practice.',
   },
   {
-    id: 'luna',
-    name: 'Luna',
-    modelUrl: '/avatar.vrm',
+    id: 'mira',
+    name: 'Mira',
+    modelUrl: '/assets/characters/mira.svg',
     style: 'Companion',
     personality: 'Warm and conversational',
     language: 'English',
     description: 'A gentle companion for everyday conversation practice and context-rich learning.',
-  },
-  {
-    id: 'echo',
-    name: 'Echo',
-    modelUrl: '/avatar.vrm',
-    style: 'Coach',
-    personality: 'Motivating and progress-led',
-    language: 'English',
-    description: 'A supportive coach focused on streaks, goal tracking, and short learning loops.',
   },
 ];
 
@@ -82,11 +74,10 @@ const formatDuration = (totalSeconds: number): string => {
 };
 
 export const UI: React.FC<UIProps> = ({
-  performance,
-  performanceLab,
   screen,
   onStartSession,
   onReturnHome,
+  onOpenSettings,
   onSelectCompanion,
   selectedCompanion,
   onProceedToSession,
@@ -97,8 +88,9 @@ export const UI: React.FC<UIProps> = ({
   theme,
   onThemeChange,
   userId,
+  providerOptions,
+  currentProvider,
 }) => {
-  void performanceLab;
   const [voices, setVoices] = useState<VoiceInfo[]>([]);
   const [selectedVoice, setSelectedVoice] = useState<string>('');
   const [text, setText] = useState<string>('Hello! I am Astheria, your educational companion.');
@@ -108,13 +100,16 @@ export const UI: React.FC<UIProps> = ({
   const [language, setLanguage] = useState<string>('English');
   const [sessionState, setSessionState] = useState<AIAvatarState>('idle');
   const sessionStateRef = useRef<AIAvatarState>(sessionState);
-  sessionStateRef.current = sessionState; // Keep ref synced
+  useEffect(() => {
+    sessionStateRef.current = sessionState;
+  }, [sessionState]);
   const [transcript, setTranscript] = useState<string>('');
   const [lastError, setLastError] = useState<string>('');
   const [capabilities, setCapabilities] = useState<VoiceCapabilities>(() => voiceSessionManager.getCapabilities());
   const [avatarState, setAvatarState] = useState<string>('idle');
   const [lastUserInput, setLastUserInput] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
+  const [conversationMessages, setConversationMessages] = useState<Array<{ role: 'user' | 'assistant' | 'system'; content: string; timestamp: number }>>([]);
   const [showDebug, setShowDebug] = useState<boolean>(false);
   const isDev = import.meta.env.DEV;
 
@@ -133,9 +128,6 @@ export const UI: React.FC<UIProps> = ({
 
     const unsubscribers = [
       voiceSessionManager.on('state-changed', ({ state }) => {
-        // Map voice session state to avatar state using centralized mapper
-        // This preserves AI-generated emotional states during idle (when AI responds)
-        // Use ref to get current sessionState without triggering exhaustive-deps warning
         const mappedState = mapVoiceStateToAvatarState(state, sessionStateRef.current);
         setSessionState(mappedState);
       }),
@@ -173,16 +165,7 @@ export const UI: React.FC<UIProps> = ({
     () => [
       { title: 'Vocabulary sprint', subtitle: 'Target the most common phrases.', actionLabel: 'Practice', tone: 'primary' as const },
       { title: 'Pattern recall', subtitle: 'A short retrieval cycle with hints.', actionLabel: 'Open', tone: 'neutral' as const },
-      { title: 'Daily streak', subtitle: 'Keep study momentum going.', actionLabel: 'Check in', tone: 'warning' as const },
-    ],
-    []
-  );
-
-  const progressStats = useMemo(
-    () => [
-      { label: 'Streak', value: '12d', trend: '+2 vs last week', tone: 'primary' as const },
-      { label: 'Accuracy', value: '86%', trend: '+7% this month', tone: 'success' as const },
-      { label: 'Focus', value: '28m', trend: 'On target', tone: 'warning' as const },
+      { title: 'Daily check-in', subtitle: 'Keep study momentum going.', actionLabel: 'Check in', tone: 'warning' as const },
     ],
     []
   );
@@ -201,12 +184,41 @@ export const UI: React.FC<UIProps> = ({
     avatarService.avatar?.animationController.setState(state);
   }, []);
 
-  // Handle AI response with emotion-aware tutor engine
   const handleAIResponse = useCallback(async (userInput: string) => {
     setLastUserInput(userInput);
     if (!userId) return;
 
     try {
+      if (currentProvider === 'ollama') {
+        const response = await aiService.sendToOllama({
+          userId,
+          userInput,
+          model: providerOptions?.selectedModel || 'llama3.1:latest',
+          messages: conversationMessages.map((m) => ({
+            id: m.timestamp.toString(),
+            role: m.role,
+            content: m.content,
+            timestamp: m.timestamp,
+            language: language,
+          })),
+        });
+
+        if (response.suggestedAvatarState) {
+          avatarService.avatar?.animationController.setState(
+            response.suggestedAvatarState as AnimationStateName,
+          );
+        }
+
+        setTranscript(response.text);
+
+        setConversationMessages((prev) => [
+          ...prev,
+          { role: 'user', content: userInput, timestamp: Date.now() },
+          { role: 'assistant', content: response.text, timestamp: Date.now() + 1 },
+        ]);
+        return;
+      }
+
       const response = await aiService.sendMessage({
         userId,
         companionId: selectedCompanion.id,
@@ -218,24 +230,34 @@ export const UI: React.FC<UIProps> = ({
         interactionType: undefined,
         currentTopic: undefined,
         currentGoal: undefined,
-        messages: [],
+        messages: conversationMessages.map((m) => ({
+          id: m.timestamp.toString(),
+          role: m.role,
+          content: m.content,
+          timestamp: m.timestamp,
+          language: language,
+        })),
+        providerOptions,
       });
 
-      // Update avatar state based on the enhanced response
       if (response.suggestedAvatarState) {
         avatarService.avatar?.animationController.setState(
-          response.suggestedAvatarState as AnimationStateName
+          response.suggestedAvatarState as AnimationStateName,
         );
       }
 
-      // Set transcript from the response
       setTranscript(response.text);
+
+      setConversationMessages((prev) => [
+        ...prev,
+        { role: 'user', content: userInput, timestamp: Date.now() },
+        { role: 'assistant', content: response.text, timestamp: Date.now() + 1 },
+      ]);
     } catch (error) {
       console.error('AI response failed:', error);
       setLastError('Failed to get AI response');
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedCompanion, sessionMode, language, userId]);
+  }, [selectedCompanion, sessionMode, language, userId, currentProvider, providerOptions]);
 
   const handleVoiceChange = useCallback(
     (voiceId: string) => {
@@ -297,6 +319,9 @@ export const UI: React.FC<UIProps> = ({
           </div>
         </div>
         <div className="header-actions">
+          <button type="button" className="pill-button ghost" onClick={() => onOpenSettings()} aria-label="Settings">
+            Settings
+          </button>
           <button type="button" className="pill-button ghost" onClick={cycleTheme} aria-label={`Theme mode: ${theme}`}>
             {theme === 'system' ? 'System' : theme === 'dark' ? 'Dark' : 'Light'}
           </button>
@@ -311,11 +336,12 @@ export const UI: React.FC<UIProps> = ({
         <section className="main-column">
           <div className="panel hero-panel">
             <div>
-              <h2>Build confidence with short recall loops.</h2>
+              <p className="hero-kicker">Interactive Learning Studio</p>
+              <h2>Build confidence with active character-led dialogue.</h2>
             </div>
             <div className="hero-meta">
-              <span className="status-badge">Coach mode</span>
-              <span className="status-badge subtle">28 min</span>
+              <span className="status-badge">{sessionMode} mode</span>
+              <span className="status-badge subtle">{selectedCompanion.name}</span>
             </div>
           </div>
 
@@ -393,23 +419,6 @@ export const UI: React.FC<UIProps> = ({
               </div>
             </div>
           </div>
-
-          <div className="panel">
-            <div className="panel-header">
-              <h3>Progress</h3>
-            </div>
-            <div className="progress-grid">
-              {progressStats.map((stat) => (
-                <ProgressCard
-                  key={stat.label}
-                  label={stat.label}
-                  value={stat.value}
-                  trend={stat.trend}
-                  tone={stat.tone}
-                />
-              ))}
-            </div>
-          </div>
         </aside>
       </main>
     </div>
@@ -436,7 +445,7 @@ export const UI: React.FC<UIProps> = ({
             onClick={() => onSelectCompanion(companion)}
           >
             <div className="companion-card__visual" aria-hidden="true">
-              <div className="avatar-badge">{companion.name.slice(0, 1)}</div>
+              <CharacterRenderer characterId={companion.id} state={AnimationStateName.Idle} size="small" />
             </div>
             <div className="companion-card__content">
               <div className="companion-card__header">
@@ -467,7 +476,7 @@ export const UI: React.FC<UIProps> = ({
       <main className="lobby-layout">
         <section className="lobby-preview panel">
           <div className="lobby-avatar" aria-label={`Companion session view`}>
-            <div className="lobby-avatar__orb" aria-hidden="true" />
+            <CharacterRenderer characterId={selectedCompanion.id} state={AnimationStateName.Idle} size="large" />
           </div>
           <div className="lobby-summary">
             <span className="status-badge">Ready</span>
@@ -500,91 +509,84 @@ export const UI: React.FC<UIProps> = ({
   );
 
   const renderSession = () => {
-    // Derive emotion-informed avatar state display
-    const emotionState = sessionState === 'listening' ? 'listening' :
-                        sessionState === 'speaking' ? 'speaking' :
-                        sessionState === 'thinking' ? 'thinking' :
-                        sessionState === 'happy' ? 'happy' :
-                        sessionState === 'confused' ? 'confused' :
-                        sessionState === 'surprised' ? 'surprised' : 'idle';
+    const emotionState = sessionState === 'listening' ? AnimationStateName.Listening :
+                        sessionState === 'speaking' ? AnimationStateName.Speaking :
+                        sessionState === 'thinking' ? AnimationStateName.Thinking :
+                        sessionState === 'happy' ? AnimationStateName.Happy :
+                        sessionState === 'confused' ? AnimationStateName.Confused :
+                        sessionState === 'surprised' ? AnimationStateName.Surprised : AnimationStateName.Idle;
 
     return (
-    <div className="experience-shell active-session-shell">
-      <header className="call-header">
-        <div className="call-header__info">
-          <span className="status-dot online">Connected</span>
-          <div>
-            <h2>{selectedCompanion.name}</h2>
-            <p>{sessionMode} mode · {selectedCompanion.language}</p>
+      <div className="experience-shell active-session-shell">
+        <header className="call-header">
+          <div className="call-header__info">
+            <span className="status-dot online">Connected</span>
+            <div>
+              <h2>{selectedCompanion.name}</h2>
+              <p>{sessionMode} mode · {selectedCompanion.language}</p>
+            </div>
           </div>
+          <button type="button" className="pill-button danger" onClick={onEndSession}>End Session</button>
+        </header>
+
+        <main className="session-layout">
+          <section className="session-stage panel">
+            <div className="session-status-strip">
+              <span className="session-state-label">
+                {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : sessionState === 'thinking' ? 'Thinking…' : 'Idle'}
+              </span>
+              <span className="session-timer">{formatDuration(sessionSeconds)}</span>
+              <span className="session-emotion-badge">
+                {emotionState}
+              </span>
+            </div>
+            <div className="session-avatar-zone" aria-label="Companion session view">
+              <CharacterRenderer characterId={selectedCompanion.id} state={emotionState} size="large" />
+            </div>
+          </section>
+
+          <aside className="session-context panel">
+            <div className="panel-header">
+              <h3>Learn</h3>
+              <button type="button" className="text-button">Collapse</button>
+            </div>
+
+            <div className="context-stack">
+              <div className="context-card">
+                <h4>Focus</h4>
+                <strong>Guided reflection</strong>
+                <p>Use one question and give space for the learner to respond.</p>
+              </div>
+              <div className="context-card">
+                <h4>Practice</h4>
+                <strong>Quick prompts</strong>
+                <p>Vocabulary recall, sentence framing, and confidence check.</p>
+              </div>
+            </div>
+          </aside>
+
+          <div className="transcript-box session-transcript">
+            <strong>Transcript</strong>
+            <p>{transcript || 'No transcript yet. Speak or type to interact.'}</p>
+            {lastError ? <small>Error: {lastError}</small> : null}
+          </div>
+        </main>
+
+        <div className="call-controls">
+          <button type="button" className="control-button" onClick={() => {
+            if (sessionState === 'listening') handleStopListening();
+            else handleStartListening();
+          }}>
+            {sessionState === 'listening' ? 'Stop mic' : 'Mic'}
+          </button>
+          <button type="button" className="control-button" onClick={handleSpeak}>Talk</button>
+          <button type="button" className="control-button" onClick={() => handleAIResponse(lastUserInput || 'Hello!')}>
+            Chat
+          </button>
+          <button type="button" className="control-button danger" onClick={onEndSession}>End</button>
         </div>
-        <button type="button" className="pill-button danger" onClick={onEndSession}>End Session</button>
-      </header>
-
-      <main className="session-layout">
-        <section className="session-stage panel">
-          <div className="session-status-strip">
-            <span className="session-state-label">
-              {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : sessionState === 'thinking' ? 'Thinking…' : sessionState === 'happy' ? 'Happy!' : sessionState === 'confused' ? 'Thinking hard…' : sessionState === 'surprised' ? 'Surprised…' : 'Idle'}
-            </span>
-            <span className="session-timer">{formatDuration(sessionSeconds)}</span>
-            <span className="session-emotion-badge">
-              {emotionState}
-            </span>
-          </div>
-          <div className="session-avatar-zone" aria-label="Companion session view" />
-        </section>
-
-        <aside className="session-context panel">
-          <div className="panel-header">
-            <h3>Learn</h3>
-            <button type="button" className="text-button">Collapse</button>
-          </div>
-
-          <div className="context-stack">
-            <div className="context-card">
-              <h4>Focus</h4>
-              <strong>Guided reflection</strong>
-              <p>Use one question and give space for the learner to respond.</p>
-            </div>
-            <div className="context-card">
-              <h4>Practice</h4>
-              <strong>Quick prompts</strong>
-              <p>Vocabulary recall, sentence framing, and confidence check.</p>
-            </div>
-            <div className="context-card">
-              <h4>Notes</h4>
-              <strong>Session log</strong>
-              <p>Later this can connect to AI-generated summaries and spaced review.</p>
-            </div>
-          </div>
-        </aside>
-
-        <div className="transcript-box session-transcript">
-          <strong>Transcript</strong>
-          <p>{transcript || 'No transcript yet.'}</p>
-          {lastError ? <small>Error: {lastError}</small> : null}
-        </div>
-      </main>
-
-      <div className="call-controls">
-        <button type="button" className="control-button" onClick={() => {
-          if (sessionState === 'listening') handleStopListening();
-          else handleStartListening();
-        }}>
-          {sessionState === 'listening' ? 'Stop mic' : 'Mic'}
-        </button>
-        <button type="button" className="control-button" onClick={handleSpeak}>Talk</button>
-        <button type="button" className="control-button" onClick={() => handleAIResponse(lastUserInput || '')}>
-          Chat
-        </button>
-        <button type="button" className="control-button" onClick={() => voiceSessionManager.pauseSpeech()}>
-          Audio
-        </button>
-        <button type="button" className="control-button danger" onClick={onEndSession}>End</button>
       </div>
-    </div>
-  );
+    );
   };
 
   const renderSummary = () => (
@@ -592,7 +594,7 @@ export const UI: React.FC<UIProps> = ({
       <header className="topbar compact-topbar">
         <div className="brand-block">
           <div>
-            <h1>Great work</h1>
+            <h1>Session Summary</h1>
           </div>
         </div>
         <button type="button" className="pill-button selected" onClick={onReturnHome}>Back home</button>
@@ -613,14 +615,6 @@ export const UI: React.FC<UIProps> = ({
             <div>
               <span>Language</span>
               <strong>{selectedCompanion.language}</strong>
-            </div>
-            <div>
-              <span>Focus</span>
-              <strong>Guided reflection</strong>
-            </div>
-            <div>
-              <span>Progress</span>
-              <strong>Ready for next step</strong>
             </div>
           </div>
 
@@ -706,61 +700,6 @@ export const UI: React.FC<UIProps> = ({
         </button>
         <button type="button" className="action-button" onClick={() => voiceSessionManager.cancelSpeech()}>Stop voice</button>
       </div>
-
-      <div className="transcript-box">
-        <strong>Transcript</strong>
-        <p>{transcript || 'No transcript yet.'}</p>
-        {lastError ? <small>Error: {lastError}</small> : null}
-      </div>
-
-      <div className="panel performance-panel compact-panel">
-        <div className="panel-header">
-          <h3>Performance</h3>
-          <span className="status-badge subtle">{performance.qualityTier}</span>
-        </div>
-        <div className="metrics-grid">
-          <div>
-            <span>FPS</span>
-            <strong>{performance.fps.toFixed(0)}</strong>
-          </div>
-          <div>
-            <span>Frame</span>
-            <strong>{performance.frameTime.toFixed(1)} ms</strong>
-          </div>
-          <div>
-            <span>JS</span>
-            <strong>{typeof performance.jsUpdateTime === 'number' ? `${performance.jsUpdateTime.toFixed(1)} ms` : 'N/A'}</strong>
-          </div>
-          <div>
-            <span>Render</span>
-            <strong>{typeof performance.renderTime === 'number' ? `${performance.renderTime.toFixed(1)} ms` : 'N/A'}</strong>
-          </div>
-          <div>
-            <span>DPR</span>
-            <strong>{performance.dpr.toFixed(2)}</strong>
-          </div>
-          <div>
-            <span>Draws</span>
-            <strong>{typeof performance.drawCalls === 'number' ? performance.drawCalls.toFixed(0) : 'N/A'}</strong>
-          </div>
-          <div>
-            <span>Tris</span>
-            <strong>{typeof performance.triangles === 'number' ? performance.triangles.toFixed(0) : 'N/A'}</strong>
-          </div>
-          <div>
-            <span>Avatar</span>
-            <strong>{performance.avatarLoaded ? 'Loaded' : 'Loading'}</strong>
-          </div>
-          <div>
-            <span>In scene</span>
-            <strong>{performance.avatarInScene ? 'YES' : 'NO'}</strong>
-          </div>
-          <div>
-            <span>Visible</span>
-            <strong>{performance.avatarVisible ? 'YES' : 'NO'}</strong>
-          </div>
-        </div>
-      </div>
     </div>
   );
 
@@ -778,7 +717,6 @@ export const UI: React.FC<UIProps> = ({
           <nav aria-label="Footer links">
             <a href="#">Privacy</a>
             <a href="#">Terms</a>
-            <a href="#">Cookies</a>
             <a href="#">About</a>
           </nav>
         </div>
@@ -786,4 +724,3 @@ export const UI: React.FC<UIProps> = ({
     </>
   );
 };
-

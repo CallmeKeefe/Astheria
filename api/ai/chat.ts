@@ -1,5 +1,5 @@
-import type { AIConversationRequest, AIResponse, AITutorIntent, AIAvatarState } from '../../src/services/ai/types';
-import { TutorEngine } from '../../src/services/ai/TutorEngine';
+import type { AIConversationRequest, AIResponse, AITutorIntent, AIAvatarState } from '../../src/services/ai/types.js';
+import { TutorEngine } from '../../src/services/ai/TutorEngine.js';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -64,6 +64,10 @@ const SYSTEM_PROMPT = [
 ].join('\n');
 
 const buildMessages = (payload: AIConversationRequest) => {
+  const systemPrompt = payload.characterPersona
+    ? `${payload.characterPersona}\n\n${SYSTEM_PROMPT}`
+    : SYSTEM_PROMPT;
+
   const history = payload.messages
     .slice(-12)
     .map((message) => ({
@@ -73,7 +77,7 @@ const buildMessages = (payload: AIConversationRequest) => {
     .filter((message) => message.role !== 'system' || message.content.length > 0);
 
   return [
-    { role: 'system', content: SYSTEM_PROMPT },
+    { role: 'system', content: systemPrompt },
     ...history,
     {
       role: 'user',
@@ -82,10 +86,14 @@ const buildMessages = (payload: AIConversationRequest) => {
   ];
 };
 
-export const buildFallbackResponse = (payload: AIConversationRequest): AIResponse =>
-  TutorEngine.buildMockResponse(payload, payload.userId);
+export const buildFallbackResponse = (payload: AIConversationRequest): AIResponse => {
+  const response = TutorEngine.buildMockResponse(payload, payload.userId);
+  response.mock = true;
+  response.provider = 'mock';
+  return response;
+};
 
-const callOpenRouter = async (payload: AIConversationRequest, apiKey: string, signal: AbortSignal): Promise<AIResponse> => {
+const callOpenRouter = async (payload: AIConversationRequest, apiKey: string, model: string, signal: AbortSignal): Promise<AIResponse> => {
   const upstream = await fetch('https://openrouter.ai/api/v1/chat/completions', {
     method: 'POST',
     headers: {
@@ -95,7 +103,7 @@ const callOpenRouter = async (payload: AIConversationRequest, apiKey: string, si
       'X-Title': 'Astheria',
     },
     body: JSON.stringify({
-      model: 'openai/gpt-4o-mini',
+      model: model || 'openai/gpt-4o-mini',
       messages: buildMessages(payload),
       temperature: 0.7,
       max_tokens: 500,
@@ -181,36 +189,172 @@ export const POST = async (req: Request): Promise<Response> => {
     return json({ ok: false, error: 'Invalid language format. Use ISO 639-1 (e.g., en or en-US).' }, 400);
   }
 
-  const apiKey = process.env.OPENROUTER_API_KEY;
-  if (!apiKey) {
-    return json({ ok: true, response: buildFallbackResponse(payload) }, 200);
-  }
-
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 15_000);
 
-  try {
-    const response = await callOpenRouter(payload, apiKey, controller.signal);
-    return json({ ok: true, response }, 200);
-  } catch (error) {
-    if (error instanceof Error && error.name === 'AbortError') {
-      return json({ ok: false, error: 'AI provider timed out.' }, 504);
+  // BYOK support: user can provide their own API key in the payload
+  // Priority: user-provided key > platform key
+  const userKey = payload.openrouterApiKey?.trim();
+  const platformKey = process.env.OPENROUTER_API_KEY;
+
+  // BYOK mode: user explicitly set openrouter-byok mode
+  if (payload.aiProvider === 'openrouter-byok') {
+    if (!userKey) {
+      return json({
+        ok: false,
+        error: 'OpenRouter API key required for BYOK mode. Enter your key in Settings.',
+        provider: 'openrouter',
+        errorType: 'missing_key',
+      }, 401);
     }
-    const fallback = buildFallbackResponse(payload);
-    return json({ ok: true, response: fallback }, 200);
-  } finally {
-    clearTimeout(timeout);
+
+    try {
+      const response = await callOpenRouter(payload, userKey, payload.selectedModel || 'openai/gpt-4o-mini', controller.signal);
+      return json({ ok: true, response }, 200);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return json({ ok: false, error: 'AI provider timed out.' }, 504);
+      }
+      return json({
+        ok: false,
+        error: error instanceof Error ? error.message : 'OpenRouter request failed.',
+        provider: 'openrouter',
+        errorType: 'request_failed',
+      }, 500);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
+
+  // Check if user requested Ollama (must be handled client-side for localhost access)
+  if (payload.aiProvider === 'ollama') {
+    // Ollama cannot be called from serverless functions - must use client-side direct connection
+    return json({
+      ok: false,
+      error: 'Ollama connections must be made directly from the browser. Connect to http://127.0.0.1:11434 directly.',
+      provider: 'ollama',
+      errorType: 'serverless_not_allowed',
+    }, 400);
+  }
+
+  // Platform-managed mode: use platform key if available
+  const effectiveKey = platformKey;
+  if (effectiveKey) {
+    try {
+      const response = await callOpenRouter(payload, effectiveKey, payload.selectedModel || 'openai/gpt-4o-mini', controller.signal);
+      return json({ ok: true, response }, 200);
+    } catch (error) {
+      if (error instanceof Error && error.name === 'AbortError') {
+        return json({ ok: false, error: 'AI provider timed out.' }, 504);
+      }
+      return json({
+        ok: false,
+        error: error instanceof Error ? error.message : 'OpenRouter request failed.',
+        provider: 'openrouter',
+        errorType: 'request_failed',
+      }, 500);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+
+  // No key available - return structured error (no silent mock fallback)
+  return json({
+    ok: false,
+    error: 'No AI provider configured. Either enter an OpenRouter API key in Settings, or ensure Ollama is running locally.',
+    provider: 'none',
+    errorType: 'no_provider',
+  }, 400);
 };
 
 export const GET = async (req: Request): Promise<Response> => {
   const url = new URL(req.url);
   if (url.pathname === '/api/ai/health') {
     const keyAvailable = Boolean(process.env.OPENROUTER_API_KEY);
-    return new Response(JSON.stringify({ ok: true, provider: keyAvailable ? 'openrouter' : 'mock' }), {
+    return new Response(JSON.stringify({
+      ok: true,
+      provider: keyAvailable ? 'openrouter' : 'none',
+      message: keyAvailable
+        ? 'OpenRouter API key available'
+        : 'No provider configured. Enter API key in Settings to enable cloud inference.',
+    }), {
       headers: { 'Content-Type': 'application/json' },
     });
   }
+
+  // Server-mediated OpenRouter authentication test (BYOK).
+  // Browser never sends credentials through URLs; server never logs or stores keys;
+  // returns only sanitized auth results.
+  if (url.pathname === '/api/ai/auth') {
+    const authHeader = req.headers.get('authorization');
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return json({
+        ok: false,
+        authenticated: false,
+        error: 'Authorization header required (Bearer <openrouter key>).',
+        errorType: 'missing_auth',
+      }, 401);
+    }
+
+    const apiKey = authHeader.slice('Bearer '.length).trim();
+    if (!apiKey) {
+      return json({
+        ok: false,
+        authenticated: false,
+        error: 'Empty OpenRouter API key.',
+        errorType: 'empty_key',
+      }, 401);
+    }
+
+    try {
+      const upstream = await fetch('https://openrouter.ai/api/v1/key', {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'HTTP-Referer': 'https://github.com/CallmeKeefe/Astheria',
+          'X-Title': 'Astheria',
+        },
+        // Best-effort timeout so a dead key doesn't hang the serverless function.
+        signal: AbortSignal.timeout(10_000),
+      });
+
+      if (upstream.status === 401 || upstream.status === 403) {
+        return json({
+          ok: true,
+          authenticated: false,
+          error: 'Invalid OpenRouter API key.',
+          errorType: 'invalid_key',
+        }, 200);
+      }
+
+      if (!upstream.ok) {
+        // Upstream provider unavailable or rate-limited.
+        return json({
+          ok: true,
+          authenticated: false,
+          error: `OpenRouter provider unavailable (HTTP ${upstream.status}).`,
+          errorType: 'provider_unavailable',
+        }, 200);
+      }
+
+      const data = await upstream.json().catch(() => ({}));
+      return json({
+        ok: true,
+        authenticated: true,
+        keyId: typeof data.id === 'string' ? data.id : undefined,
+        label: typeof data.label === 'string' ? data.label : undefined,
+        errorType: undefined,
+      }, 200);
+    } catch (error) {
+      return json({
+        ok: true,
+        authenticated: false,
+        error: error instanceof Error ? error.message : 'Authentication check failed.',
+        errorType: 'provider_unavailable',
+      }, 200);
+    }
+  }
+
   return new Response(JSON.stringify({ ok: false, error: 'Not found.' }), {
     status: 404,
     headers: { 'Content-Type': 'application/json' },

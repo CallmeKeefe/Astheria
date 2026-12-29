@@ -1,4 +1,4 @@
-/* Astheria — app shell. Open plane: no glass, no blur, no rounded frame. */
+/* Astheria — app shell. Deep ink, plum, violet palette */
 
 .app-container {
   width: 100%;
@@ -14,14 +14,14 @@
   background: var(--ground);
 }
 
-/* The avatar stage: the hero. Flat ground tone, no gradient ornament. */
+/* The avatar stage: the hero. Deep plum background */
 .app-shell::before {
   content: '';
   position: absolute;
-  inset: 0 0 auto 0;
+  inset: 0 auto 0 0;
   height: 62vh;
   min-height: 380px;
-  background: var(--ground-dark);
+  background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
   z-index: 0;
 }
 

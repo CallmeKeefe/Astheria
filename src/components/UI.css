@@ -586,17 +586,23 @@ input[type='range'] {
 }
 
 .companion-card__visual {
-  width: 3.2rem;
-  height: 3.2rem;
-  border-radius: var(--radius-control);
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--surface-raised);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 700;
-  font-size: 1.25rem;
-  color: var(--ink-strong);
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.companion-card__visual .character-renderer {
+  width: 64px;
+  height: 64px;
+  max-width: 64px;
+  max-height: 64px;
 }
 
 .companion-card__header {

@@ -1,138 +1,145 @@
-import { VRM, VRMExpressionManager } from '@pixiv/three-vrm';
-
 /**
- * Handles smooth blending and safe application of VRM expressions.
- * Supports layers so blinking and emotional states can coexist smoothly.
+ * AvatarExpressionController provides continuous animation management for avatar expressions.
+ * Handles idle animations, state transitions, and visual expression updates.
  */
+
+import { AnimationStateName } from './AnimationState';
+import { getExpressionPreset, calculateMouthPath, calculatePupilPosition, calculateEyebrowPoints } from '../character/CharacterService';
+
+export interface ExpressionControllerConfig {
+  blinkInterval?: number;
+  blinkProbability?: number;
+  idleMotionIntensity?: number;
+}
+
+export interface AnimationFrame {
+  time: number;
+  deltaTime: number;
+  elapsed: number;
+}
+
+type AnimationCallback = (frame: AnimationFrame) => void;
+
 export class AvatarExpressionController {
-  private manager: VRMExpressionManager | null = null;
-  
-  // Base target weights for active behavioral state (e.g. 'happy': 0.8)
-  private targetStateExpressions: Record<string, number> = {};
-  
-  // Current interpolated weights for behavioral state
-  private currentStateExpressions: Record<string, number> = {};
-  
-  // Separate layer for blink, overriding or adding to the state expressions
-  private blinkWeight: number = 0;
+  private currentState: AnimationStateName = AnimationStateName.Idle;
+  public __blinkProbability: number = 0.1;
+  private callbacks: Set<AnimationCallback> = new Set();
+  private isPaused: boolean = false;
+  private isVisible: boolean = true;
+  private mouthOpen: number = 0;
+  private speechAmplitude: number = 0;
+  private idleMotionPhase: number = 0;
 
-  // Track all expressions that have been manipulated to efficiently reset or update them
-  private activeExpressionNames: Set<string> = new Set();
-  private lastUpdateTimingMs = 0;
-
-  constructor(vrm: VRM) {
-    this.manager = vrm.expressionManager ?? null;
-  }
-
-  /**
-   * Sets the target weight for a specific state expression (like 'happy', 'surprised').
-   * These weights will be smoothly interpolated over time.
-   */
-  public setStateExpression(name: string, targetWeight: number): void {
-    if (!this.hasExpression(name)) return;
-    
-    this.targetStateExpressions[name] = targetWeight;
-    this.activeExpressionNames.add(name);
-    
-    // Ensure it exists in current state to interpolate from
-    if (this.currentStateExpressions[name] === undefined) {
-      this.currentStateExpressions[name] = 0;
+  constructor(config?: ExpressionControllerConfig) {
+    if (config) {
+      this.__blinkProbability = config.blinkProbability ?? 0.1;
     }
   }
 
-  /**
-   * Clears all behavioral state expressions (targets them to 0).
-   */
-  public clearStateExpressions(): void {
-    for (const name of Object.keys(this.targetStateExpressions)) {
-      this.targetStateExpressions[name] = 0;
+  public setState(state: AnimationStateName): void {
+    this.currentState = state;
+    if (state !== AnimationStateName.Speaking && state !== AnimationStateName.Listening) {
+      this.mouthOpen = 0;
+    }
+    this.emitFrame({ time: performance.now(), deltaTime: 0, elapsed: 0 });
+  }
+
+  public getState(): AnimationStateName {
+    return this.currentState;
+  }
+
+  public setMouthOpen(value: number): void {
+    this.mouthOpen = Math.max(0, Math.min(1, value));
+  }
+
+  public getMouthOpen(): number {
+    return this.mouthOpen;
+  }
+
+  public updateMouthAmplitude(amplitude: number, smoothing: number = 0.3): void {
+    this.speechAmplitude = this.speechAmplitude * (1 - smoothing) + amplitude * smoothing;
+    if (this.currentState === AnimationStateName.Speaking || this.speechAmplitude > 0.05) {
+      this.mouthOpen = 0.1 + (this.speechAmplitude * 0.9);
     }
   }
 
-  /**
-   * Instantly sets the blink weight. Blinking is kept separate from state expressions.
-   */
-  public setBlinkWeight(weight: number): void {
-    this.blinkWeight = weight;
-    if (this.hasExpression('blink')) {
-      this.activeExpressionNames.add('blink');
-    } else if (this.hasExpression('blinkLeft') || this.hasExpression('blinkRight')) {
-      this.activeExpressionNames.add('blinkLeft');
-      this.activeExpressionNames.add('blinkRight');
+  public startSpeaking(): void {
+    this.setState(AnimationStateName.Speaking);
+  }
+
+  public stopSpeaking(): void {
+    if (this.currentState === AnimationStateName.Speaking) {
+      this.mouthOpen = 0;
+      this.speechAmplitude = 0;
+      this.setState(AnimationStateName.Idle);
     }
   }
 
-  public getLastUpdateTimingMs(): number {
-    return this.lastUpdateTimingMs;
+  public getSpeechAmplitude(): number {
+    return this.speechAmplitude;
   }
 
-  /**
-   * Updates interpolation and applies the final blended values to the VRM.
-   */
+  public getExpressionPreset() {
+    return getExpressionPreset(this.currentState);
+  }
+
+  public calculateMouthPath(smile: number = 0, furrow: number = 0): string {
+    return calculateMouthPath(this.currentState, this.mouthOpen, smile, furrow);
+  }
+
+  public calculatePupilPositions(leftCenterX: number, leftCenterY: number,
+                                 rightCenterX: number, rightCenterY: number) {
+    const preset = this.getExpressionPreset();
+    const leftPos = calculatePupilPosition(leftCenterX, leftCenterY, preset.pupilOffset, 0);
+    const rightPos = calculatePupilPosition(rightCenterX, rightCenterY, preset.pupilOffset, 0);
+    return { left: leftPos, right: rightPos };
+  }
+
+  public calculateEyebrowPaths(leftCenter: number, rightCenter: number) {
+    const preset = this.getExpressionPreset();
+    return {
+      left: calculateEyebrowPoints(leftCenter, preset.browCurve),
+      right: calculateEyebrowPoints(rightCenter, preset.browCurve)
+    };
+  }
+
+  public setBlinkWeight(_weight: number): void {
+    // For VRM mode - not used in SVG mode
+  }
+
   public update(deltaTime: number): void {
-    if (!this.manager) {
-      this.lastUpdateTimingMs = 0;
-      return;
-    }
-
-    const updateStart = performance.now();
-    const lerpFactor = Math.min(1.0, deltaTime * 5.0); // Adjust speed of expression transitions
-
-    for (const name of this.activeExpressionNames) {
-      // 1. Interpolate state expressions
-      let current = this.currentStateExpressions[name] || 0;
-      const target = this.targetStateExpressions[name] || 0;
-      
-      if (current !== target) {
-        current += (target - current) * lerpFactor;
-        
-        // Snap if close enough to avoid infinite tiny updates
-        if (Math.abs(target - current) < 0.001) {
-          current = target;
-        }
-        this.currentStateExpressions[name] = current;
-      }
-
-      // 2. Combine with blink layer
-      let finalWeight = current;
-      if (name === 'blink' || name === 'blinkLeft' || name === 'blinkRight') {
-        // Blinking usually overrides the state or adds to it
-        // For simplicity, we'll take the max of blink weight and any state weight
-        finalWeight = Math.max(current, this.blinkWeight);
-      }
-
-      // 3. Apply to VRM safely
-      this.safelySetExpression(name, finalWeight);
-
-      // 4. Cleanup zeroes
-      if (finalWeight === 0 && target === 0 && this.blinkWeight === 0) {
-        // Remove from active tracking to save processing next frames
-        // (Will be removed safely after the loop, or just left at 0)
+    if (!this.isPaused && this.isVisible) {
+      this.idleMotionPhase += 0.001 * deltaTime;
+      if (this.speechAmplitude > 0) {
+        this.speechAmplitude *= 0.995;
+        if (this.speechAmplitude < 0.01) this.speechAmplitude = 0;
       }
     }
+  }
 
-    this.lastUpdateTimingMs = performance.now() - updateStart;
+  public updateIdleMotion(intensity: number): void {
+    if ([AnimationStateName.Idle, AnimationStateName.Listening].includes(this.currentState as any)) {
+      this.idleMotionPhase += 0.001 * intensity;
+    }
+  }
+
+  public getPupilOffset(): number {
+    const preset = this.getExpressionPreset();
+    return preset.pupilOffset;
   }
 
   public dispose(): void {
-    this.manager = null;
-    this.targetStateExpressions = {};
-    this.currentStateExpressions = {};
-    this.activeExpressionNames.clear();
+    this.isPaused = true;
+    this.callbacks.clear();
   }
 
-  private hasExpression(name: string): boolean {
-    return !!this.manager?.getExpression(name);
+  private emitFrame(frame: AnimationFrame): void {
+    this.callbacks.forEach(callback => callback(frame));
   }
 
-  private safelySetExpression(name: string, weight: number): void {
-    if (!this.manager) return;
-    
-    if (this.manager.getExpression(name)) {
-      this.manager.setValue(name, weight);
-    } else if (name === 'blink') {
-      if (this.manager.getExpression('blinkLeft')) this.manager.setValue('blinkLeft', weight);
-      if (this.manager.getExpression('blinkRight')) this.manager.setValue('blinkRight', weight);
-    }
+  public getIdleMotion(): number {
+    return Math.sin(this.idleMotionPhase) * 0.02;
   }
 }
+
+export const avatarExpressionController = new AvatarExpressionController();

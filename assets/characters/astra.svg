@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Astra - Strategic Tutor Character
+     Color palette: Navy (#1e3a8a), Silver (#c0c0c0), Muted Violet (#7c3aed)
+     License: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <g id="astra-character">
+    <!-- Body container for breathing scale transform -->
+    <g id="body-container">
+      <rect id="body" x="85" y="145" width="86" height="85" rx="8" fill="#7c3aed" stroke="#5a189c" stroke-width="1.5"/>
+      <path id="robe-sash" d="M85 145 L171 145" stroke="#93c5fd" stroke-width="3" stroke-linecap="round"/>
+      <circle id="robe-belt-left" cx="100" cy="170" r="4" fill="#ffffff"/>
+      <circle id="robe-belt-right" cx="156" cy="170" r="4" fill="#ffffff"/>
+      <g id="left-arm-group">
+        <rect id="left-arm" x="50" y="160" width="28" height="6" rx="3" fill="#7c3aed"/>
+        <rect id="left-shoulder" cx="72" cy="160" rx="8" ry="3" fill="#7c3aed"/>
+      </g>
+      <g id="right-arm-group">
+        <rect id="right-arm" x="198" y="160" width="28" height="6" rx="3" fill="#7c3aed"/>
+        <rect id="right-shoulder" cx="184" cy="160" rx="8" ry="3" fill="#7c3aed"/>
+      </g>
+      <g id="legs-group">
+        <rect id="left-leg" x="95" y="210" width="14" height="36" rx="3" fill="#1e3a8a"/>
+        <rect id="right-leg" x="141" y="210" width="14" height="36" rx="3" fill="#1e3a8a"/>
+      </g>
+    </g>
+
+    <!-- Head container for breathing translation and head rotation/movement -->
+    <g id="head-container">
+      <circle id="head-base" cx="128" cy="80" r="48" fill="#f5f5f5" stroke="#cccccc" stroke-width="1.5"/>
+      <g id="hair-group">
+        <path id="hair-top" d="M72 80 C72 50 112 38 128 38 C144 38 184 50 184 80 C184 92 170 94 160 102 C172 120 184 140 184 160 C170 175 148 180 128 180 C108 180 86 175 72 160 C86 140 98 120 110 102 C98 94 86 92 72 80 Z" fill="#1e3a8a"/>
+        <path id="hair-bottom" d="M72 80 C72 50 112 40 128 40 C144 40 184 50 184 80 C184 90 172 92 160 100 C172 120 184 140 184 160 C170 175 148 180 128 180 C108 180 86 175 72 160 C86 140 98 120 110 100 C98 92 86 90 72 80 Z" fill="#0d2c5a" opacity="0.4"/>
+      </g>
+      <g id="eyes-group">
+        <circle cx="110" cy="78" r="14" fill="#333333" opacity="0.15"/>
+        <circle cx="146" cy="78" r="14" fill="#333333" opacity="0.15"/>
+        <circle cx="110" cy="78" r="12" fill="#ffffff" stroke="#e0e0e0" stroke-width="0.5"/>
+        <circle cx="146" cy="78" r="12" fill="#ffffff" stroke="#e0e0e0" stroke-width="0.5"/>
+        <g id="left-iris-group">
+          <circle id="left-iris" cx="110" cy="78" r="7" fill="#4a5568"/>
+          <circle id="left-pupil" cx="110" cy="78" r="4" fill="#000000"/>
+          <circle id="left-pupil-inner" cx="110" cy="78" r="1.5" fill="#333333"/>
+        </g>
+        <g id="right-iris-group">
+          <circle id="right-iris" cx="146" cy="78" r="7" fill="#4a5568"/>
+          <circle id="right-pupil" cx="146" cy="78" r="4" fill="#000000"/>
+          <circle id="right-pupil-inner" cx="146" cy="78" r="1.5" fill="#333333"/>
+        </g>
+        <path id="left-eyelash-top" d="M95 72 Q105 70 115 72" stroke="#666666" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+        <path id="right-eyelash-top" d="M137 72 Q147 70 157 72" stroke="#666666" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+      </g>
+      <g id="eyebrows-group">
+        <path id="left-eyebrow" d="M95 62 Q110 55 125 62" stroke="#333333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path id="right-eyebrow" d="M131 62 Q146 55 161 62" stroke="#333333" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </g>
+      <path id="nose" d="M128 85 L128 92" stroke="#cccccc" stroke-width="1.5" stroke-linecap="round"/>
+      <g id="mouth-group">
+        <path id="mouth" d="M100 105 Q128 108 156 105" stroke="#999999" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <circle id="mouth-end-left" cx="100" cy="105" r="2" fill="#999999"/>
+        <circle id="mouth-end-right" cx="156" cy="105" r="2" fill="#999999"/>
+      </g>
+      <g id="glasses-group">
+        <rect id="glasses-frame" x="92" y="62" width="42" height="12" rx="2" fill="none" stroke="#1e3a8a" stroke-width="2"/>
+        <circle id="glasses-piece" cx="114" cy="68" r="4" fill="none" stroke="#1e3a8a" stroke-width="1.5"/>
+        <circle id="glasses-piece-right" cx="142" cy="68" r="4" fill="none" stroke="#1e3a8a" stroke-width="1.5"/>
+        <line id="glasses-bridge" x1="114" y1="65" x2="142" y2="65" stroke="#1e3a8a" stroke-width="1.5"/>
+      </g>
+      <circle id="eye-highlight-l" cx="106" cy="74" r="1.5" fill="white" opacity="0.8"/>
+      <circle id="eye-highlight-r" cx="140" cy="74" r="1.5" fill="white" opacity="0.8"/>
+    </g>
+  </g>
+</svg>

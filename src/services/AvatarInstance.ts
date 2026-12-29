@@ -15,15 +15,15 @@ export class AvatarInstance implements IAvatar {
 
   // Cached vector reference to prevent allocations during bounds computation
   private readonly _box = new THREE.Box3();
-  private lastUpdateTimingMs = 0;
-  private lastVrmUpdateTimingMs = 0;
+  private lastUpdateTimingMs: number = 0;
+  private lastVrmUpdateTimingMs: number = 0;
   private updateEnabled = true;
   private vrmUpdateEnabled = true;
 
   constructor(vrm: VRM, modelUrl: string) {
     this.vrm = vrm;
     this.modelUrl = modelUrl;
-    this.animationController = new AvatarAnimationController(vrm);
+    this.animationController = new AvatarAnimationController();
   }
 
   public get visible(): boolean {
@@ -85,13 +85,11 @@ export class AvatarInstance implements IAvatar {
 
     let headPosition: THREE.Vector3 | null = null;
 
-    // First try locating normalized humanoid head bone
     const headNode = this.vrm.humanoid?.getNormalizedBoneNode('head');
     if (headNode) {
       headPosition = new THREE.Vector3();
       headNode.getWorldPosition(headPosition);
     } else {
-      // Fallback: estimate head position near the top 85% of bounding box
       headPosition = new THREE.Vector3(
         center.x,
         this._box.min.y + size.y * 0.85,
@@ -135,11 +133,8 @@ export class AvatarInstance implements IAvatar {
   public dispose(): void {
     try {
       this.animationController.dispose();
-      
-      // Use three-vrm's built-in deepDispose to clean textures, materials, geometries
       VRMUtils.deepDispose(this.vrm.scene);
 
-      // Remove from parent scene if attached
       if (this.vrm.scene.parent) {
         this.vrm.scene.parent.remove(this.vrm.scene);
       }

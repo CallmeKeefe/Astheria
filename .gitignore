@@ -35,3 +35,4 @@ probe-*.json
 .env.*.*
 !.env.example
 .vercel
+.env*

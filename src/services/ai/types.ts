@@ -27,6 +27,15 @@ export interface AIMessage {
   metadata?: Record<string, string | number | boolean | null>;
 }
 
+export interface AIMessage {
+  id: string;
+  role: AIMessageRole;
+  content: string;
+  timestamp: number;
+  language: string;
+  metadata?: Record<string, string | number | boolean | null>;
+}
+
 export interface AIConversationRequest {
   userId?: string;
   companionId: string;
@@ -39,6 +48,10 @@ export interface AIConversationRequest {
   currentTopic?: string;
   currentGoal?: string;
   messages: AIMessage[];
+  aiProvider?: 'ollama' | 'openrouter' | 'openrouter-byok';
+  selectedModel?: string;
+  openrouterApiKey?: string;
+  characterPersona?: string; // System prompt for character-specific tutor persona
 }
 
 export interface AIResponse {

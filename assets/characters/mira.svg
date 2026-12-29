@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Mira - Collaborative Learner Character
+     Color palette: Warm Orange (#ea580c), Cream (#fffdf8), Soft Gray (#e8e8e8)
+     License: AGPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
+  <g id="mira-character">
+    <!-- Body container for breathing scale transform -->
+    <g id="body-container">
+      <rect id="body" x="80" y="145" width="96" height="80" rx="8" fill="#ea580c" stroke="#c2410c" stroke-width="1.5"/>
+      <path id="robe-sash" d="M80 145 L176 145" stroke="#ffd8b1" stroke-width="3" stroke-linecap="round"/>
+      <circle id="robe-belt-left" cx="95" cy="170" r="4" fill="#fffdf8"/>
+      <circle id="robe-belt-right" cx="161" cy="170" r="4" fill="#fffdf8"/>
+      <g id="left-arm-group">
+        <rect id="left-arm" x="50" y="160" width="28" height="6" rx="3" fill="#ea580c"/>
+        <rect id="left-shoulder" cx="72" cy="160" rx="8" ry="3" fill="#ea580c"/>
+      </g>
+      <g id="right-arm-group">
+        <rect id="right-arm" x="198" y="160" width="28" height="6" rx="3" fill="#ea580c"/>
+        <rect id="right-shoulder" cx="184" cy="160" rx="8" ry="3" fill="#ea580c"/>
+      </g>
+      <g id="legs-group">
+        <rect id="left-leg" x="95" y="210" width="14" height="36" rx="3" fill="#654321"/>
+        <rect id="right-leg" x="141" y="210" width="14" height="36" rx="3" fill="#654321"/>
+      </g>
+    </g>
+
+    <!-- Head container for breathing translation and head rotation/movement -->
+    <g id="head-container">
+      <circle id="head-base" cx="128" cy="80" r="48" fill="#fffdf8" stroke="#e8e8e8" stroke-width="1.5"/>
+      <g id="hair-group">
+        <path id="hair-top" d="M72 80 C72 55 112 45 128 45 C144 45 184 55 184 80 C184 92 170 95 156 104 C172 125 184 150 184 175 C168 188 148 193 128 193 C108 193 88 188 72 175 C88 150 98 125 110 104 C96 95 82 92 72 80 Z" fill="#ea580c"/>
+        <path id="hair-bottom" d="M128 80 C140 95 155 105 168 108 C175 95 180 80 185 65 C170 55 150 50 128 50 C106 50 86 55 70 65 C75 80 80 95 95 108 C108 105 120 95 128 80 Z" fill="#c2410c" opacity="0.4"/>
+        <path id="hair-ponytail" d="M128 193 C148 200 168 195 180 175 C165 168 148 170 140 180 C132 190 120 190 110 185 C122 175 128 160 128 145" fill="#ea580c" opacity="0.8"/>
+        <circle id="ponytail-base" cx="128" cy="155" r="6" fill="#ea580c"/>
+      </g>
+      <g id="eyes-group">
+        <circle cx="110" cy="78" r="14" fill="#f0f0f0" opacity="0.2"/>
+        <circle cx="146" cy="78" r="14" fill="#f0f0f0" opacity="0.2"/>
+        <circle cx="110" cy="78" r="12" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.5"/>
+        <circle cx="146" cy="78" r="12" fill="#ffffff" stroke="#e8e8e8" stroke-width="0.5"/>
+        <g id="left-iris-group">
+          <circle id="left-iris" cx="110" cy="78" r="7" fill="#b45309"/>
+          <circle id="left-pupil" cx="110" cy="78" r="4" fill="#2d2d2d"/>
+          <circle id="left-pupil-inner" cx="110" cy="78" r="1.5" fill="#1a1a1a"/>
+        </g>
+        <g id="right-iris-group">
+          <circle id="right-iris" cx="146" cy="78" r="7" fill="#b45309"/>
+          <circle id="right-pupil" cx="146" cy="78" r="4" fill="#2d2d2d"/>
+          <circle id="right-pupil-inner" cx="146" cy="78" r="1.5" fill="#1a1a1a"/>
+        </g>
+        <path id="left-eyelash-top" d="M95 72 Q105 70 115 72" stroke="#8b5a2b" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+        <path id="right-eyelash-top" d="M137 72 Q147 70 157 72" stroke="#8b5a2b" stroke-width="0.8" fill="none" stroke-linecap="round"/>
+      </g>
+      <g id="eyebrows-group">
+        <path id="left-eyebrow" d="M95 62 Q110 55 125 62" stroke="#8b5a2b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+        <path id="right-eyebrow" d="M131 62 Q146 55 161 62" stroke="#8b5a2b" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+      </g>
+      <path id="nose" d="M128 85 L128 92" stroke="#cccccc" stroke-width="1.5" stroke-linecap="round"/>
+      <g id="mouth-group">
+        <path id="mouth" d="M100 105 Q128 110 156 105" stroke="#d97706" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <circle id="mouth-end-left" cx="100" cy="105" r="2" fill="#d97706"/>
+        <circle id="mouth-end-right" cx="156" cy="105" r="2" fill="#d97706"/>
+      </g>
+      <g id="headset-group">
+        <rect id="headset-band" x="85" y="55" width="46" height="8" rx="4" fill="#e8e8e8" stroke="#cccccc" stroke-width="1"/>
+        <circle id="headset-piece-left" cx="98" cy="52" r="5" fill="#e8e8e8" stroke="#cccccc" stroke-width="1"/>
+        <circle id="headset-piece-right" cx="138" cy="52" r="5" fill="#e8e8e8" stroke="#cccccc" stroke-width="1"/>
+        <line id="headset-bridge" x1="98" y1="52" x2="138" y2="52" stroke="#cccccc" stroke-width="1"/>
+      </g>
+      <rect id="collar" x="92" y="138" width="72" height="8" rx="4" fill="#fffdf8"/>
+      <circle id="eye-highlight-l" cx="106" cy="74" r="1.5" fill="white" opacity="0.8"/>
+      <circle id="eye-highlight-r" cx="140" cy="74" r="1.5" fill="white" opacity="0.8"/>
+    </g>
+  </g>
+</svg>

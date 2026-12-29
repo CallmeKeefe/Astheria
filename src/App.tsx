@@ -1,124 +1,96 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useCallback } from 'react';
 import { AvatarCanvas } from './components/AvatarCanvas';
 import { UI, type CompanionProfile, type AppScreen, type SessionMode, type ThemeMode } from './components/UI';
-import { PerformanceLabPanel } from './components/PerformanceLabPanel';
+import { Settings } from './components/Settings';
+import { SettingsProvider, useSettings, type SettingsState } from './components/SettingsContext';
+import type { VoiceInfo } from './types/audio';
+import { useAIProvider, getProviderInfo } from './hooks/useAIProvider';
+import { useCharacterAI } from './hooks/useCharacterAI';
+import type { CharacterId } from './types/characterAI';
+import type { AIServiceOptions } from './services/ai/AIService';
 import './App.css';
-import type { ScenePerformanceSnapshot } from './services/SceneManager';
-import type { PerformanceLab } from './services/performance/PerformanceLab';
-
-const defaultPerformance: ScenePerformanceSnapshot = {
-  fps: 0,
-  frameTime: 0,
-  dpr: 1,
-  qualityTier: 'medium',
-  avatarLoaded: false,
-  avatarInScene: false,
-  avatarVisible: false,
-  avatarAnimationState: 'idle',
-};
 
 // eslint-disable-next-line react/only-export-components
 export const companionCatalog: CompanionProfile[] = [
   {
-    id: 'nova',
-    name: 'Nova',
-    modelUrl: '/avatar.vrm',
+    id: 'astra',
+    name: 'Astra',
+    modelUrl: '/assets/characters/astra.svg',
     style: 'Teacher',
     personality: 'Clear and calm guidance',
     language: 'English',
     description: 'A focused study partner tuned for structured explanations and confidence-building practice.',
   },
   {
-    id: 'luna',
-    name: 'Luna',
-    modelUrl: '/avatar.vrm',
+    id: 'mira',
+    name: 'Mira',
+    modelUrl: '/assets/characters/mira.svg',
     style: 'Companion',
     personality: 'Warm and conversational',
     language: 'English',
     description: 'A gentle companion for everyday conversation practice and context-rich learning.',
   },
-  {
-    id: 'echo',
-    name: 'Echo',
-    modelUrl: '/avatar.vrm',
-    style: 'Coach',
-    personality: 'Motivating and progress-led',
-    language: 'English',
-    description: 'A supportive coach focused on streaks, goal tracking, and short learning loops.',
-  },
 ];
 
+type AppScreenWithSettings = AppScreen | 'settings';
+
 function App() {
-  // User ID for emotion profile tracking - persists across sessions
   const [userId] = useState<string>(() => {
-    // Try to get from localStorage, generate new if not present
     const stored = localStorage.getItem('asteria-user-id');
     if (stored) return stored;
     const newId = 'user-' + Math.random().toString(36).substr(2, 9);
     localStorage.setItem('asteria-user-id', newId);
     return newId;
   });
-  const initialScreen = (() => {
+
+  const [screen, setScreen] = useState<AppScreenWithSettings>(() => {
     if (typeof window === 'undefined') return 'home';
     const params = new URLSearchParams(window.location.search);
-    const s = params.get('screen');
-    if (s === 'home' || s === 'companions' || s === 'precall' || s === 'session' || s === 'summary') return s;
+    const s = params.get('screen') as AppScreenWithSettings;
+    if (s && ['home', 'companions', 'precall', 'session', 'summary', 'settings'].includes(s)) return s;
     return 'home';
-  })();
-  const [performance, setPerformance] = useState<ScenePerformanceSnapshot>(defaultPerformance);
-  const [modelUrl, setModelUrl] = useState<string>('/avatar.vrm');
-  const [screen, setScreen] = useState<AppScreen>(initialScreen);
-  const [selectedCompanion, setSelectedCompanion] = useState<CompanionProfile>(companionCatalog[0]);
-  const [sessionMode, setSessionMode] = useState<SessionMode>('Teacher');
-  const [sessionSeconds, setSessionSeconds] = useState<number>(0);
-  const [performanceLab, setPerformanceLab] = useState<PerformanceLab | null>(null);
-  const [showUi, setShowUi] = useState<boolean>(true);
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'system';
-    const stored = window.localStorage.getItem('asteria-theme');
-    if (stored === 'light' || stored === 'dark' || stored === 'system') return stored;
-    return 'system';
   });
 
+  const [modelUrl, setModelUrl] = useState<string>('/assets/characters/astra.svg');
+  const [selectedCompanion, setSelectedCompanion] = useState<CompanionProfile>(companionCatalog[0]);
+  const [sessionSeconds, setSessionSeconds] = useState<number>(0);
+  const [settings, setSettings] = useSettings();
+
+  const { state, switchProvider, setModel, setApiKey, clearApiKey, checkConnection, ollamaProvider } = useAIProvider();
+  const { getCharacterConfig } = useCharacterAI();
+
+  const aiProviders = useMemo(
+    () => getProviderInfo(state, ollamaProvider),
+    [state, ollamaProvider],
+  );
+
+// Determine character-specific AI config based on selected companion
+  const characterId: CharacterId = selectedCompanion.id === 'mira' ? 'mira' : 'astra';
+  const characterConfig = getCharacterConfig(characterId);
+
+  const providerOptions: AIServiceOptions = {
+    aiProvider: characterConfig.provider || state.currentProvider,
+    selectedModel: characterConfig.model || state.selectedModel,
+    openrouterApiKey: state.openrouterApiKey,
+    characterPersona: characterConfig.persona?.systemPrompt,
+  };
+
+  const sessionMode: SessionMode = settings.sessionMode as SessionMode;
+  const theme: ThemeMode = settings.theme as ThemeMode;
+
   useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)');
-    const applyTheme = () => {
-      const systemDark = media.matches;
-      const resolvedTheme = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
-      document.documentElement.setAttribute('data-theme', resolvedTheme);
-      window.localStorage.setItem('asteria-theme', theme);
-    };
-
-    applyTheme();
-    media.addEventListener?.('change', applyTheme);
-    return () => media.removeEventListener?.('change', applyTheme);
-  }, [theme]);
-
-  useEffect(() => {
-    const unsubscribe = performanceLab?.subscribeToModeChanges((mode) => {
-      setShowUi(mode !== 'NO_UI');
-    });
-
-    // eslint-disable-next-line react/set-state-in-effect
-    setShowUi(performanceLab?.getCurrentMode() !== 'NO_UI');
-
-    return () => unsubscribe?.();
-  }, [performanceLab]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    params.set('screen', screen);
-    const url = `${window.location.pathname}?${params.toString()}`;
-    window.history.replaceState({}, '', url);
-  }, [screen]);
+    if (settings.prefersReducedMotion) {
+      document.documentElement.setAttribute('data-reduced-motion', 'true');
+    } else {
+      document.documentElement.removeAttribute('data-reduced-motion');
+    }
+  }, [settings.prefersReducedMotion]);
 
   useEffect(() => {
     if (screen !== 'session') return;
-
     const intervalId = window.setInterval(() => {
       setSessionSeconds((previous) => previous + 1);
     }, 1000);
-
     return () => {
       window.clearInterval(intervalId);
     };
@@ -141,31 +113,81 @@ function App() {
     }
   };
 
+  const handleSettingsChange = useCallback(
+    (newSettings: SettingsState) => {
+      setSettings(newSettings);
+
+      // Keep the provider hook (single source of truth) in sync with settings changes.
+      if (newSettings.aiProvider !== settings.aiProvider) {
+        switchProvider(newSettings.aiProvider as 'ollama' | 'openrouter' | 'openrouter-byok');
+      }
+      if (newSettings.selectedModel !== settings.selectedModel) {
+        setModel(newSettings.selectedModel);
+      }
+      if (newSettings.openrouterApiKey !== settings.openrouterApiKey) {
+        if (newSettings.openrouterApiKey) {
+          setApiKey(newSettings.openrouterApiKey);
+        } else {
+          clearApiKey();
+        }
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [settings, setSettings, switchProvider, setModel, setApiKey, clearApiKey],
+  );
+
+  const availableLanguages = useMemo(() => {
+    const langs = new Set(companionCatalog.map(c => c.language));
+    return Array.from(langs).sort();
+  }, []);
+
+  const voices: VoiceInfo[] = [];
+
   return (
-    <main className="app-container">
-      <div className="app-shell">
-        <AvatarCanvas modelUrl={modelUrl} onPerformanceMetrics={setPerformance} onPerformanceLabReady={setPerformanceLab} />
-        {showUi && <UI
-          performance={performance}
-          performanceLab={performanceLab}
-          screen={screen}
-          onStartSession={() => setScreen('companions')}
-          onReturnHome={() => setScreen('home')}
-          onSelectCompanion={handleSelectCompanion}
-          selectedCompanion={selectedCompanion}
-          onProceedToSession={handleProceedToSession}
-          onEndSession={handleEndSession}
-          sessionMode={sessionMode}
-          onSessionModeChange={setSessionMode}
-          sessionSeconds={sessionSeconds}
-          theme={theme}
-          onThemeChange={setTheme}
-          userId={userId}
-        />}
-        {import.meta.env.DEV && performanceLab && <PerformanceLabPanel performanceLab={performanceLab} />}
-      </div>
-    </main>
+      <main className="app-container">
+        <div className="app-shell">
+        <AvatarCanvas modelUrl={modelUrl} />
+        {screen === 'settings' ? (
+          <Settings
+            settings={settings}
+            onSettingsChange={handleSettingsChange}
+            availableLanguages={availableLanguages}
+            voices={voices}
+            onReturn={() => setScreen('home')}
+            aiProviders={aiProviders}
+            checkConnection={checkConnection}
+          />
+        ) : (
+          <UI
+            screen={screen as AppScreen}
+            onStartSession={() => setScreen('companions')}
+            onReturnHome={() => setScreen('home')}
+            onOpenSettings={() => setScreen('settings')}
+            onSelectCompanion={handleSelectCompanion}
+            selectedCompanion={selectedCompanion}
+            onProceedToSession={handleProceedToSession}
+            onEndSession={handleEndSession}
+            sessionMode={sessionMode}
+            onSessionModeChange={(mode) => handleSettingsChange({ ...settings, sessionMode: mode })}
+            sessionSeconds={sessionSeconds}
+            theme={theme}
+            onThemeChange={(t) => handleSettingsChange({ ...settings, theme: t })}
+            userId={userId}
+            providerOptions={providerOptions}
+            currentProvider={state.currentProvider}
+          />
+        )}
+        </div>
+      </main>
   );
 }
 
-export default App;
+function AppWithSettings() {
+  return (
+    <SettingsProvider>
+      <App />
+    </SettingsProvider>
+  );
+}
+
+export default AppWithSettings;
