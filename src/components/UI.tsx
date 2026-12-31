@@ -9,6 +9,7 @@ import type { VoiceInfo } from '../types/audio';
 import type { VoiceCapabilities, VoiceSessionState } from '../types/voice-session';
 import { PracticeCard, ProgressCard, SkeletonBlock, StudyCard } from './ui/LearningCards';
 import type { PerformanceLab } from '../services/performance/PerformanceLab';
+import { TutorSession } from './TutorSession';
 
 export type AppScreen = 'home' | 'companions' | 'precall' | 'session' | 'summary';
 export type SessionMode = 'Teacher' | 'Companion' | 'Coach';
@@ -450,80 +451,13 @@ export const UI: React.FC<UIProps> = ({
   );
 
   const renderSession = () => (
-    <div className="experience-shell active-session-shell">
-      <header className="call-header">
-        <div className="call-header__info">
-          <span className="status-dot online">Connected</span>
-          <div>
-            <h2>{selectedCompanion.name}</h2>
-            <p>{sessionMode} mode · {selectedCompanion.language}</p>
-          </div>
-        </div>
-        <button type="button" className="pill-button danger" onClick={onEndSession}>End Session</button>
-      </header>
-
-      <main className="session-layout">
-        <section className="session-stage panel">
-          <div className="session-status-strip">
-            <span className="session-state-label">
-              {sessionState === 'listening' ? 'Listening…' : sessionState === 'speaking' ? 'Speaking…' : 'Thinking…'}
-            </span>
-            <span className="session-timer">{formatDuration(sessionSeconds)}</span>
-          </div>
-          <div className="session-avatar-zone" aria-label="Companion session view" />
-        </section>
-
-        <aside className="session-context panel">
-          <div className="panel-header">
-            <h3>Learn</h3>
-            <button type="button" className="text-button">Collapse</button>
-          </div>
-
-          <div className="context-stack">
-            <div className="context-card">
-              <h4>Focus</h4>
-              <strong>Guided reflection</strong>
-              <p>Use one question and give space for the learner to respond.</p>
-            </div>
-            <div className="context-card">
-              <h4>Practice</h4>
-              <strong>Quick prompts</strong>
-              <p>Vocabulary recall, sentence framing, and confidence check.</p>
-            </div>
-            <div className="context-card">
-              <h4>Notes</h4>
-              <strong>Session log</strong>
-              <p>Later this can connect to AI-generated summaries and spaced review.</p>
-            </div>
-          </div>
-        </aside>
-
-        <div className="transcript-box session-transcript">
-          <strong>Transcript</strong>
-          <p>{transcript || 'No transcript yet.'}</p>
-          {lastError ? <small>Error: {lastError}</small> : null}
-        </div>
-      </main>
-
-      <div className="call-controls">
-        <button type="button" className="control-button" onClick={() => {
-          if (sessionState === 'listening') handleStopListening();
-          else handleStartListening();
-        }}>
-          {sessionState === 'listening' ? 'Stop mic' : 'Mic'}
-        </button>
-        <button type="button" className="control-button" onClick={handleSpeak}>Talk</button>
-        <button type="button" className="control-button" onClick={() => setTranscript('')}>
-          Chat
-        </button>
-        <button type="button" className="control-button" onClick={() => voiceSessionManager.pauseSpeech()}>
-          Audio
-        </button>
-        <button type="button" className="control-button danger" onClick={onEndSession}>End</button>
-      </div>
-    </div>
+    <TutorSession
+      companion={selectedCompanion}
+      mode={sessionMode}
+      seconds={sessionSeconds}
+      onEndSession={onEndSession}
+    />
   );
-
   const renderSummary = () => (
     <div className="experience-shell panel-shell">
       <header className="topbar compact-topbar">

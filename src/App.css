@@ -38,3 +38,11 @@
     min-height: 220px;
   }
 }
+
+/* Dark, transparent avatar stage while a tutor conversation is active. */
+.app-container.is-session,
+.app-container.is-session .app-shell,
+.app-container.is-session .app-shell::before,
+.app-container.is-session .avatar-canvas-container {
+  background: #100f18;
+}

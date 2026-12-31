@@ -92,7 +92,7 @@ export interface ShadowDiagnostics {
 
 export interface SceneManagerOptions {
   container: HTMLElement;
-  backgroundColor?: number;
+  backgroundColor?: number | null;
 }
 
 /**
@@ -200,12 +200,10 @@ export class SceneManager {
     const height = Math.max(this.container.clientHeight, 1);
 
     this.scene = new THREE.Scene();
-    this.sceneBackgroundColor = options.backgroundColor ?? 0xf5f6f8;
-    if (this.sceneBackgroundColor !== undefined) {
-      this.scene.background = new THREE.Color(this.sceneBackgroundColor);
-    } else {
-      this.scene.background = new THREE.Color(0xf5f6f8);
-    }
+    this.sceneBackgroundColor = options.backgroundColor === undefined ? 0xf5f6f8 : options.backgroundColor;
+    this.scene.background = this.sceneBackgroundColor === null
+      ? null
+      : new THREE.Color(this.sceneBackgroundColor);
 
     this.camera = new THREE.PerspectiveCamera(32, width / height, 0.1, 50);
     this.camera.position.set(0, 1.35, 2.6);
@@ -254,6 +252,11 @@ export class SceneManager {
       (window as unknown as { __sceneManager?: SceneManager }).__sceneManager = this;
     }
     this.start();
+  }
+
+  public setBackgroundColor(color: THREE.ColorRepresentation | null): void {
+    this.sceneBackgroundColor = color;
+    this.scene.background = color === null ? null : new THREE.Color(color);
   }
 
   public getQualityTier(): QualityTier {
