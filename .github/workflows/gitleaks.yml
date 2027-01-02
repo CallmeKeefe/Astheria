@@ -45,6 +45,28 @@ jobs:
           gitleaks git \
             --log-opts="--all --full-history" \
             --redact \
-            --report-format sarif \
-            --report-path gitleaks-full-history.sarif \
+            --report-format json \
+            --report-path gitleaks-full-history.json \
             .
+
+      - name: Print redacted history finding metadata
+        if: always()
+        shell: bash
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = 'gitleaks-full-history.json';
+          if (!fs.existsSync(path)) {
+            console.log('No full-history JSON report was produced.');
+            process.exit(0);
+          }
+          const findings = JSON.parse(fs.readFileSync(path, 'utf8'));
+          const safe = findings.map((f) => ({
+            ruleId: f.RuleID,
+            file: f.File,
+            line: f.StartLine,
+            commit: f.Commit,
+            fingerprint: f.Fingerprint,
+          }));
+          console.log(JSON.stringify({ count: safe.length, findings: safe }, null, 2));
+          NODE
