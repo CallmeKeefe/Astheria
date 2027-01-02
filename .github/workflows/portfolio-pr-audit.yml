@@ -12,6 +12,6 @@ permissions:
 
 jobs:
   audit:
-    uses: CallmeKeefe/Keefe-Agent-Toolkit/.github/workflows/portfolio-pr-audit.yml@main
+    uses: CallmeKeefe/Keefe-Agent-Toolkit/.github/workflows/portfolio-pr-audit.yml@ddb4ead987f9b294b247a492e399dd87b868cf6d
     with:
-      strict_mode: false
+      strict_mode: true
